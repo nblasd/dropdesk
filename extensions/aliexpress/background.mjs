@@ -41,25 +41,38 @@ async function checkProduct(product, windowId) {
     tabId = tab.id;
     const deadline = Date.now() + 17_000;
     let lastReading;
+    let stableReading;
+    let completeSince;
     while (Date.now() < deadline) {
       await delay(500);
       const loaded = await chrome.tabs.get(tabId);
       const resolved = productUrl(loaded.url);
       if (!resolved || !isSameProduct(product, resolved)) {
+        lastReading = undefined;
+        stableReading = undefined;
+        completeSince = undefined;
         if (loaded.status === "complete") break;
         continue;
       }
       const [read] = await chrome.scripting.executeScript({ target: { tabId }, func: readAliExpressPrice, injectImmediately: true });
       const result = read?.result;
-      if (!result || productUrl(result.href)?.id !== resolved.id) break;
+      if (!result || productUrl(result.href)?.id !== resolved.id) return { cents: null };
       if (result.blocked) return { cents: null, blocked: true };
-      if (lastReading?.id === resolved.id) {
-        if (result.cents !== null && result.cents === lastReading.cents) return { cents: result.cents };
-        if (result.currencyMismatch && lastReading.currencyMismatch && loaded.status === "complete") return { cents: null, currencyMismatch: true };
+      const offer = { cents: result.cents, stock: result.stock, ...(result.currencyMismatch ? { currencyMismatch: true } : {}) };
+      const signature = JSON.stringify([resolved.id, offer]);
+      if (lastReading?.id !== resolved.id) completeSince = undefined;
+      if (loaded.status === "complete") completeSince ??= Date.now();
+      else completeSince = undefined;
+      const stockConfirmed = result.stock?.state && result.stock.state !== "unknown";
+      const priceResolved = result.cents !== null || result.currencyMismatch;
+      stableReading = result.ready && lastReading?.signature === signature ? offer : undefined;
+      const settled = completeSince && Date.now() - completeSince >= 1250;
+      if (stableReading && ((result.stock?.state === "available" && priceResolved) || ((stockConfirmed || priceResolved) && settled))) {
+        return stableReading;
       }
-      lastReading = { cents: result.cents, currencyMismatch: result.currencyMismatch, id: resolved.id };
+      lastReading = { id: resolved.id, signature };
     }
-    return { cents: null };
+    return stableReading ?? { cents: null };
   } catch {
     return { cents: null };
   } finally {
@@ -70,7 +83,7 @@ async function checkProduct(product, windowId) {
 chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
   if (!isDropDesk(sender)) return;
   if (message?.type === "dropdesk-price-ping") {
-    respond({ ready: true });
+    respond({ ready: true, stockChecks: true });
     return;
   }
   if (message?.type !== "dropdesk-price-read") return;

@@ -6,6 +6,7 @@
 .supplier-stock-controls input { width: 3rem; text-align: center; }
 .supplier-stock-controls input,.supplier-stock-cell select { color: inherit; background: transparent; padding: .25rem; border: 1px solid currentColor; border-radius: 5px; }
 .supplier-stock-cell option { color: #111; background: #fff; }
+.supplier-stock-cell > small { display: block; margin-top: .25rem; }
 .supplier-price-cell,.supplier-stock-cell { min-width: 145px; }
 .supplier-stock-cell select { display: block; max-width: 165px; margin-top: .4rem; }
 .supplier-price-cell > span,.supplier-price-cell > small { display: block; }

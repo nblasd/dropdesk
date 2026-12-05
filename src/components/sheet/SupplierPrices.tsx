@@ -15,7 +15,7 @@ const SupplierContext = createContext<Pick<SupplierMonitoring, "snapshot" | "now
 export function SupplierCells({ row, canEdit, onVariantChange }: { row: SupplierListing; canEdit: boolean; onVariantChange: (value: string) => void }) {
   const { snapshot, now } = useContext(SupplierContext);
   if (!isAliExpressListing(row)) return <><td>—</td><td>—</td></>;
-  const { price, productId, stock, variantId, variants } = supplierListingStatus(row, snapshot, now);
+  const { price, productId, stock, purchaseLimit, variantId, variants } = supplierListingStatus(row, snapshot, now);
   return (
     <>
       <td className="supplier-price-cell">
@@ -27,6 +27,7 @@ export function SupplierCells({ row, canEdit, onVariantChange }: { row: Supplier
         <span className={stock.alert ? "supplier-price-alert" : undefined}>
           {stock.alert && <AlertTriangle size={14} aria-hidden="true" />}{stock.label}
         </span>
+        {purchaseLimit !== undefined && <small>Purchase limit · {purchaseLimit.toLocaleString()} per shopper</small>}
         {!!variants.length && (variants.length > 1 || variantId) && <select aria-label={`AliExpress variant for ${String(row.title || row.id || "listing")}`}
           disabled={!canEdit} value={variants.some((variant) => variant.id === variantId) ? variantId : ""}
           onChange={(event) => onVariantChange(event.target.value ? `${productId}|${event.target.value}` : "")}>
@@ -83,9 +84,13 @@ export function SupplierPrices({ rows, clientId, signedIn, monitoring, children 
           </div>
           {!hasProductLinks && !hasBrowserLinks && <small>Add an AliExpress product link to start checks.</small>}
           {monitoring.browserConnected && <small role="status">{monitoring.browserNotice || (hasBrowserLinks
-            ? "Checks the displayed USD prices for your workspace’s AliExpress links."
+            ? monitoring.browserStockChecks
+              ? "Checks the displayed USD price and stock for your workspace’s AliExpress links."
+              : "Checks the displayed USD prices for your workspace’s AliExpress links."
             : "Add a direct aliexpress.com or aliexpress.us item link to check it in your browser.")}</small>}
-          {!monitoring.browserConnected && hasBrowserLinks && <small><Link href="/extension" prefetch={false}>Get the Chrome extension</Link> for browser price checks.</small>}
+          {hasBrowserLinks && !monitoring.browserStockChecks && <small>
+            <Link href="/extension" prefetch={false}>{monitoring.browserConnected ? "Update the Chrome extension" : "Get the Chrome extension"}</Link> for browser price and stock checks.
+          </small>}
           {!monitoring.browserConnected && signedIn && hasProductLinks && <div role="status">
             {stockError && <p>{stockError}</p>}
             {pageError && <p>{pageError}</p>}

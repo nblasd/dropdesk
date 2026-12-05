@@ -206,7 +206,7 @@ export function useSupplierMonitoring({ scope, clients, getToken }: {
 
   return {
     snapshot: listingSnapshot, now, destination, check, alerts, busy: current.busy, stockError: current.stockError, pageError: current.pageError,
-    browserConnected: browser.connected, browserBusy: browser.busy, browserNotice: browser.notice,
+    browserConnected: browser.connected, browserStockChecks: browser.stockChecks, browserBusy: browser.busy, browserNotice: browser.notice,
     checkBrowser: () => void browser.check([...browserUrls]),
   };
 }

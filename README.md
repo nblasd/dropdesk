@@ -53,11 +53,11 @@ Save a direct HTTPS AliExpress item link and enter its **Source price (USD)** wh
 
 Choose the exact variant in the stock column when a product has multiple variants. Dropdesk can compare a product’s price without a variant selection when all variants have the same verified price. Products with mixed stock require a variant selection. The supplier price excludes checkout costs. You can also log a manually observed price from the listing’s edit form.
 
-### Browser price checks
+### Browser price and stock checks
 
 Download the ZIP from [DropDesk’s Chrome extension page](https://dropdesk-eta.vercel.app/extension) and extract it. In desktop Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted `dropdesk-aliexpress` folder. Reload DropDesk, open **Listings**, and select **Check AliExpress**. The download is built from the files in [`extensions/aliexpress`](extensions/aliexpress).
 
-One click checks the workspace’s distinct AliExpress product links, including `a.aliexpress.com` share links that open a product. The extension opens one temporary tab at a time and reads the displayed USD price from the product page. DropDesk flags prices above your saved cost in the Listings table and notification bell. Currency mismatches, ambiguous prices, and unreadable pages are shown as unverified. A browser check uses the storefront and currency set in your browser. Its readings are saved in that browser. The extension requires no AliExpress API credentials. AliExpress’s terms address permission for systematic collection in [section 3.2(a)](https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html).
+One click checks the workspace’s distinct AliExpress product links, including `a.aliexpress.com` share links that open a product. The extension opens one temporary tab at a time and reads the displayed USD price and stock for the offer shown on the product page. DropDesk flags price increases and confirmed sold-out items in Listings and the notification bell. A message like `Max. 1 pcs/shopper at this price` appears separately as a purchase limit. The stock count comes from an explicit quantity such as `Only 2 left`. The browser’s storefront and currency settings apply, and the browser stores the results. The extension requires no AliExpress API credentials. AliExpress’s terms address permission for systematic collection in [section 3.2(a)](https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html).
 
 ### API price and stock checks
 

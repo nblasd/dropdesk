@@ -6,7 +6,7 @@ import styles from "./extension.module.css";
 
 export const metadata: Metadata = {
   title: "AliExpress Price Checker — DropDesk",
-  description: "Download and install the DropDesk Chrome extension to check your AliExpress listing prices.",
+  description: "Download and install the DropDesk Chrome extension to check prices and stock on AliExpress listings.",
 };
 
 export default function ExtensionPage() {
@@ -23,7 +23,7 @@ export default function ExtensionPage() {
       <div className={styles.content}>
         <section className={styles.intro} aria-labelledby="extension-title">
           <h1 id="extension-title">AliExpress Price Checker</h1>
-          <p>Check the displayed USD price of your AliExpress listings and get an alert when it rises above your saved source price.</p>
+          <p>Check prices and stock on your AliExpress listings. DropDesk alerts you when a price rises above your saved cost or an item sells out.</p>
           <a href="/extension/download" download className={`landing-button landing-button-dark ${styles.download}`}>
             <Download size={18} aria-hidden="true" /> Download extension (.zip)
           </a>
@@ -38,6 +38,7 @@ export default function ExtensionPage() {
             <li>Click <strong>Load unpacked</strong> and select the extracted <code>dropdesk-aliexpress</code> folder containing <code>manifest.json</code>.</li>
             <li>Reload DropDesk, open <strong>Listings</strong>, and click <strong>Check AliExpress</strong>.</li>
           </ol>
+          <p>Already installed? Replace the files in your existing extension folder with the files from the new ZIP. Click <strong>Reload</strong> on the extension’s card, then refresh DropDesk.</p>
           <p>In Edge, open <code>edge://extensions</code> for the same steps.</p>
         </section>
       </div>

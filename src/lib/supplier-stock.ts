@@ -6,6 +6,12 @@ export type SupplierResult = {
   checkedAt: number;
   variants: SupplierVariant[];
 };
+export type BrowserStock = {
+  state: "available" | "out-of-stock" | "unavailable" | "unknown";
+  quantity?: number;
+  purchaseLimit?: number;
+};
+type StockStatus = { label: string; attention: boolean; alert?: boolean };
 
 export const STOCK_STALE_MS = 4 * 60 * 60 * 1000;
 export const STOCK_BATCH_SIZE = 25;
@@ -34,6 +40,17 @@ const array = (value: unknown, key: string): unknown[] => {
 };
 const string = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const identifier = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) ? String(value) : string(value);
+
+export function parseBrowserStock(value: unknown): BrowserStock | undefined {
+  const { state, quantity, purchaseLimit } = object(value);
+  if (state !== "available" && state !== "out-of-stock" && state !== "unavailable" && state !== "unknown") return undefined;
+  const positiveCount = (count: unknown): count is number => typeof count === "number" && Number.isSafeInteger(count) && count > 0 && count <= 9_999_999;
+  return {
+    state,
+    ...(state === "available" && positiveCount(quantity) ? { quantity } : {}),
+    ...(positiveCount(purchaseLimit) ? { purchaseLimit } : {}),
+  };
+}
 
 export function parseSupplierResult(payload: unknown, destination: string, checkedAt: number, requestedId?: string): SupplierResult {
   const unresolved: SupplierResult = { state: "unknown", checkedAt, variants: [] };
@@ -100,7 +117,21 @@ export function supplierVariantPrice(result: SupplierResult | undefined, variant
   return result.variants.every((variant) => variant.priceCents === price) ? price : undefined;
 }
 
-export function describeStock(id: string | null, result: SupplierResult | undefined, variantId: string, now: number): { label: string; attention: boolean; alert?: boolean } {
+function describeQuantity(stock: number): StockStatus {
+  if (stock === 0) return { label: "Out of stock", attention: true, alert: true };
+  if (stock <= 2) return { label: `Low stock · ${stock}`, attention: true };
+  return { label: `Supplier reports ${stock} in stock`, attention: false };
+}
+
+export function describeBrowserStock(stock: BrowserStock, checkedAt: number, now: number): StockStatus {
+  if (now - checkedAt >= STOCK_STALE_MS) return { label: "Stock check expired", attention: true };
+  if (stock.state === "out-of-stock") return describeQuantity(0);
+  if (stock.state === "unavailable") return { label: "Supplier listing unavailable", attention: true, alert: true };
+  if (stock.state === "unknown") return { label: "Could not verify stock", attention: true };
+  return stock.quantity === undefined ? { label: "Available to order", attention: false } : describeQuantity(stock.quantity);
+}
+
+export function describeStock(id: string | null, result: SupplierResult | undefined, variantId: string, now: number): StockStatus {
   if (!id) return { label: "Needs a direct AliExpress link", attention: true };
   if (!result) return { label: "Not yet checked", attention: true };
   if (now - result.checkedAt >= STOCK_STALE_MS) return { label: "Stock check expired", attention: true };
@@ -112,7 +143,5 @@ export function describeStock(id: string | null, result: SupplierResult | undefi
   const variant = variantId ? result.variants.find((item) => item.id === variantId) : result.variants.length === 1 ? result.variants[0] : undefined;
   if (!variant) return { label: variantId ? "Saved variant no longer returned" : "Confirm the exact variant", attention: true };
   if (variant.stock === null) return variant.available ? { label: "In stock", attention: false } : { label: "Variant stock not reported", attention: true };
-  if (variant.stock === 0) return { label: "Out of stock", attention: true, alert: true };
-  if (variant.stock <= 2) return { label: `Low stock · ${variant.stock}`, attention: true };
-  return { label: `Supplier reports ${variant.stock} in stock`, attention: false };
+  return describeQuantity(variant.stock);
 }
