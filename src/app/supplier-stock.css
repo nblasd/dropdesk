@@ -1,0 +1,12 @@
+.supplier-stock-panel { display: grid; gap: .7rem; margin: 14px 0; padding: 14px; border: 1px solid currentColor; border-radius: 12px; }
+.supplier-stock-panel h3,.supplier-stock-panel p { margin: 0; }
+.supplier-stock-panel p,.supplier-stock-panel small { margin-top: .3rem; opacity: .85; }
+.supplier-stock-top,.supplier-stock-controls { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.supplier-stock-controls input { width: 3rem; text-align: center; }
+.supplier-stock-controls input,.supplier-stock-panel select { color: inherit; background: transparent; padding: .25rem; border: 1px solid currentColor; border-radius: 5px; }
+.supplier-stock-panel option { color: #111; background: #fff; }
+.supplier-stock-toggle { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.supplier-stock-panel ul { margin: 0; padding: 0; list-style: none; }
+.supplier-stock-panel li { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; justify-content: space-between; padding: .45rem 0; }
+.supplier-stock-panel li div { display: grid; gap: .15rem; overflow-wrap: anywhere; }
+.supplier-stock-panel li select { max-width: 100%; }
