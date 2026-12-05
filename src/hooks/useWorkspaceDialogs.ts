@@ -22,6 +22,7 @@ export function useWorkspaceDialogs() {
 
   const [listingTitle, setListingTitle] = useState("");
   const [listingSourceUrl, setListingSourceUrl] = useState("");
+  const [listingSourcePrice, setListingSourcePrice] = useState("");
   const [listingListedDate, setListingListedDate] = useState("");
 
   const [orderDraft, setOrderDraft] = useState<Record<string, string>>(orderDraftTemplate());
@@ -109,6 +110,8 @@ export function useWorkspaceDialogs() {
     setListingTitle,
     listingSourceUrl,
     setListingSourceUrl,
+    listingSourcePrice,
+    setListingSourcePrice,
     listingListedDate,
     setListingListedDate,
 

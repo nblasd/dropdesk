@@ -32,7 +32,7 @@ export function RowEditModal({
       <div className="row-edit-fields">
         {fields.map((field) => (
           <label key={field} className="row-edit-field" htmlFor={`edit-${field}`}>
-            <span>{field === "supplierPrice" ? "SAVED ALIEXPRESS PRICE (USD)" : field === "supplierPriceObserved" ? "LATEST ALIEXPRESS PRICE (USD)" : field.replace(/([A-Z])/g, " $1").replaceAll("_", " ").toUpperCase()}</span>
+            <span>{field === "supplierPrice" ? "SOURCE PRICE (USD)" : field === "supplierPriceObserved" ? "MANUALLY OBSERVED PRICE (USD)" : field.replace(/([A-Z])/g, " $1").replaceAll("_", " ").toUpperCase()}</span>
             <input
               id={`edit-${field}`}
               autoFocus={fields[0] === field}

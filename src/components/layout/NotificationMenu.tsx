@@ -1,33 +1,44 @@
 import type { IncomingInvitation } from "@/lib/types";
+import type { SupplierAlert } from "@/hooks/useSupplierMonitoring";
 
 export function NotificationMenu({
   invitations,
+  supplierAlerts,
+  onViewSupplierAlert,
   actionId,
   onRefresh,
   onRespond,
 }: {
   invitations: IncomingInvitation[];
+  supplierAlerts: SupplierAlert[];
+  onViewSupplierAlert: (clientId: string) => void;
   actionId: string | null;
   onRefresh: () => void;
   onRespond: (invitation: IncomingInvitation, action: "accept" | "decline") => void;
 }) {
+  const count = invitations.length + supplierAlerts.length;
   return (
     <div className="notifications-menu">
       <div className="notifications-heading">
         <div>
           <b>Notifications</b>
           <small>
-            {invitations.length
-              ? `${invitations.length} pending invitation${invitations.length === 1 ? "" : "s"}`
-              : "You're all caught up"}
+            {count ? `${count} pending ${count === 1 ? "notification" : "notifications"}` : "You're all caught up"}
           </small>
         </div>
-        <button onClick={onRefresh} aria-label="Refresh notifications">
+        <button onClick={onRefresh} aria-label="Refresh workspace invitations">
           Refresh
         </button>
       </div>
-      {invitations.length ? (
-        invitations.map((invitation) => (
+      {supplierAlerts.map((alert) => (
+        <article className="invitation-notification" key={alert.id}>
+          <b>{alert.title}</b>
+          <small>{alert.clientName}</small>
+          {alert.messages.map((message) => <span key={message}>{message}</span>)}
+          <div><button className="button secondary" onClick={() => onViewSupplierAlert(alert.clientId)}>View listings</button></div>
+        </article>
+      ))}
+      {invitations.map((invitation) => (
           <article className="invitation-notification" key={invitation.id}>
             <b>{invitation.inviter_name} invited you</b>
             <span>
@@ -56,10 +67,8 @@ export function NotificationMenu({
               </button>
             </div>
           </article>
-        ))
-      ) : (
-        <p className="notifications-empty">Workspace invitations will appear here.</p>
-      )}
+      ))}
+      {!count && <p className="notifications-empty">AliExpress alerts and workspace invitations will appear here.</p>}
     </div>
   );
 }

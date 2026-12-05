@@ -1,125 +1,100 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { canonicalAliExpressUrl, displayUsd, listingPriceStatus, PRICE_STALE_MS, type PagePrice } from "@/lib/supplier-price";
+import type { SupplierMonitoring } from "@/hooks/useSupplierMonitoring";
+import { isAliExpressListing, supplierListingStatus, type SupplierListing } from "@/lib/supplier-monitor";
+import { browserAliExpressUrl, displayUsd } from "@/lib/supplier-price";
+import { aliExpressProductId, validDestination } from "@/lib/supplier-stock";
 
-type ListingPriceRow = { source?: unknown; sourceUrl?: unknown; supplierPrice?: unknown; supplierPriceObserved?: unknown; supplierPriceObservedAt?: unknown };
-type PriceData = { results: Record<string, PagePrice>; checkedAt: number };
-type Props = { clientId?: string; cacheScope?: string; getToken?: () => Promise<string | null> };
-const EMPTY: PriceData = { results: {}, checkedAt: 0 };
-const PagePricesContext = createContext({ results: EMPTY.results, now: 0 });
-const pageChecksEnabled = process.env.NEXT_PUBLIC_ALIEXPRESS_PRICE_PAGE_CHECKS === "true";
-const isAliExpress = (row: ListingPriceRow) => !!canonicalAliExpressUrl(row.sourceUrl) || String(row.source ?? "").toLowerCase().replace(/\s/g, "") === "aliexpress";
+const SupplierContext = createContext<Pick<SupplierMonitoring, "snapshot" | "now">>({
+  snapshot: { products: {}, pages: {}, browserPages: {}, checkedAt: 0 }, now: 0,
+});
 
-export function SupplierPriceCell({ row }: { row: ListingPriceRow }) {
-  const { results, now } = useContext(PagePricesContext);
-  if (!isAliExpress(row)) return <td>—</td>;
-  const url = canonicalAliExpressUrl(row.sourceUrl);
-  const { baseline, current, source, pageStatus, increase } = listingPriceStatus(row.supplierPrice, row.supplierPriceObserved, url ? results[url] : undefined, now, row.supplierPriceObservedAt);
+export function SupplierCells({ row, canEdit, onVariantChange }: { row: SupplierListing; canEdit: boolean; onVariantChange: (value: string) => void }) {
+  const { snapshot, now } = useContext(SupplierContext);
+  if (!isAliExpressListing(row)) return <><td>—</td><td>—</td></>;
+  const { price, productId, stock, variantId, variants } = supplierListingStatus(row, snapshot, now);
   return (
-    <td className="supplier-price-cell">
-      <span>Saved: {baseline === null ? "Not set" : displayUsd(baseline)}</span>
-      <span>Latest: {current === null ? "Not verified" : displayUsd(current)}{source ? ` (${source.toLowerCase()})` : ""}</span>
-      {increase !== null && <strong className="supplier-price-alert"><AlertTriangle size={14} aria-hidden="true" /> Up {displayUsd(increase)}</strong>}
-      {pageStatus && <small>{pageStatus}</small>}
-    </td>
+    <>
+      <td className="supplier-price-cell">
+        <span>{price.baseline === null ? "Not set" : displayUsd(price.baseline)}</span>
+        <small>{price.current === null ? price.pageStatus ?? "Live price pending" : `${price.source} ${displayUsd(price.current)}`}</small>
+        {price.increase !== null && <strong className="supplier-price-alert"><AlertTriangle size={14} aria-hidden="true" /> Up {displayUsd(price.increase)}</strong>}
+      </td>
+      <td className="supplier-stock-cell">
+        <span className={stock.alert ? "supplier-price-alert" : undefined}>
+          {stock.alert && <AlertTriangle size={14} aria-hidden="true" />}{stock.label}
+        </span>
+        {!!variants.length && (variants.length > 1 || variantId) && <select aria-label={`AliExpress variant for ${String(row.title || row.id || "listing")}`}
+          disabled={!canEdit} value={variants.some((variant) => variant.id === variantId) ? variantId : ""}
+          onChange={(event) => onVariantChange(event.target.value ? `${productId}|${event.target.value}` : "")}>
+          <option value="">Choose exact variant</option>
+          {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
+        </select>}
+      </td>
+    </>
   );
 }
 
-export function SupplierPrices({ rows, clientId, cacheScope, getToken, children }: Props & { rows: ListingPriceRow[]; children: ReactNode }) {
-  const [cache, setCache] = useState<PriceData>(EMPTY);
-  const [now, setNow] = useState(0);
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const active = useRef(false);
-  const running = useRef(false);
-  const lastAttempt = useRef(0);
-  const key = cacheScope ? `dropdesk:ali-price:v1:${cacheScope}` : null;
-  const hasLinks = rows.some((row) => !!canonicalAliExpressUrl(row.sourceUrl));
-  const canCheck = pageChecksEnabled && !!clientId && !!getToken && hasLinks;
-
-  useEffect(() => {
-    active.current = true;
-    setNow(Date.now());
-    if (key && pageChecksEnabled) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-        if (saved && typeof saved.checkedAt === "number" && saved.results && typeof saved.results === "object") setCache(saved);
-      } catch { /* No saved page-price check. */ }
-    }
-    return () => { active.current = false; };
-  }, [key]);
-
-  const check = useCallback(async () => {
-    if (!canCheck || !getToken || running.current) return;
-    running.current = true;
-    lastAttempt.current = Date.now();
-    setBusy(true);
-    setNotice("");
-    try {
-      const token = await getToken();
-      if (!token) throw new Error("Sign in to check prices from links.");
-      const response = await fetch("/api/supplier-price", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ clientId }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Could not verify prices.");
-      if (!active.current) return;
-      const next = { results: body.results as PriceData["results"], checkedAt: Date.now() };
-      setCache(next);
-      setNow(next.checkedAt);
-      if (key) {
-        try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Storage is optional. */ }
-      }
-      const entries = Object.values(next.results);
-      const verified = entries.filter((row) => row.cents !== null).length;
-      setNotice(`Verified ${verified} of ${entries.length} page prices. Unverified prices were not used for alerts.`);
-    } catch (error) {
-      if (active.current) setNotice(error instanceof Error ? error.message : "Could not verify prices.");
-    } finally {
-      running.current = false;
-      if (active.current) setBusy(false);
-    }
-  }, [canCheck, clientId, getToken, key]);
-
-  useEffect(() => {
-    if (!canCheck) return;
-    const timer = window.setInterval(() => {
-      const time = Date.now();
-      setNow(time);
-      if (!document.hidden && time - cache.checkedAt >= PRICE_STALE_MS && time - lastAttempt.current >= PRICE_STALE_MS)
-        void check();
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [cache.checkedAt, canCheck, check]);
-
-  const tracked = rows.filter(isAliExpress);
-  const increases = tracked.filter((row) => {
-    const url = canonicalAliExpressUrl(row.sourceUrl);
-    return listingPriceStatus(row.supplierPrice, row.supplierPriceObserved, url ? cache.results[url] : undefined, now, row.supplierPriceObservedAt).increase !== null;
-  }).length;
-
+function SupplierCheckControls({ monitoring }: { monitoring: SupplierMonitoring }) {
+  const [country, setCountry] = useState(monitoring.destination);
   return (
-    <PagePricesContext.Provider value={{ results: cache.results, now }}>
-      {tracked.length > 0 && (
-        <section className="supplier-stock-panel" aria-label="AliExpress price alerts">
+    <form className="supplier-stock-controls" onSubmit={(event) => { event.preventDefault(); monitoring.check(country); }}>
+      <label>Ships to <input value={country} maxLength={2} aria-label="Buyer destination country code"
+        onChange={(event) => setCountry(event.target.value.toUpperCase())} /></label>
+      <button className="button secondary" type="submit" disabled={monitoring.busy || !validDestination(country)}>
+        <RefreshCw size={15} aria-hidden="true" /> {monitoring.busy ? "Checking…" : "Check AliExpress"}
+      </button>
+    </form>
+  );
+}
+
+export function SupplierPrices({ rows, clientId, signedIn, monitoring, children }: {
+  rows: SupplierListing[];
+  clientId: string;
+  signedIn: boolean;
+  monitoring: SupplierMonitoring;
+  children: ReactNode;
+}) {
+  const tracked = rows.some(isAliExpressListing);
+  const hasProductLinks = rows.some((row) => aliExpressProductId(row.sourceUrl));
+  const hasBrowserLinks = rows.some((row) => browserAliExpressUrl(row.sourceUrl));
+  const alertCount = monitoring.alerts.filter((alert) => alert.clientId === clientId).length;
+  const { stockError, pageError, snapshot, now } = monitoring;
+  return (
+    <SupplierContext.Provider value={{ snapshot, now }}>
+      {tracked && (
+        <section className="supplier-stock-panel" aria-label="AliExpress alerts">
           <div className="supplier-stock-top">
-            <div><h3>AliExpress price alerts</h3>
-              <p>Use Edit on a listing to set your saved USD price and log the latest price.</p></div>
-            {canCheck && <button className="button secondary" type="button" disabled={busy} onClick={() => void check()}>
-              <RefreshCw size={15} /> {busy ? "Checking…" : "Check page prices"}
-            </button>}
+            <div>
+              <h3>AliExpress alerts</h3>
+              <p role="status" className={alertCount ? "supplier-price-alert" : undefined}>
+                {alertCount ? `${alertCount} ${alertCount === 1 ? "listing needs" : "listings need"} attention` : "No active alerts"}
+              </p>
+            </div>
+            {monitoring.browserConnected && hasBrowserLinks && (
+              <button className="button secondary" type="button" disabled={monitoring.browserBusy} onClick={monitoring.checkBrowser}>
+                <RefreshCw size={15} aria-hidden="true" /> {monitoring.browserBusy ? "Checking…" : "Check AliExpress"}
+              </button>
+            )}
+            {!monitoring.browserConnected && signedIn && hasProductLinks && <SupplierCheckControls key={monitoring.destination} monitoring={monitoring} />}
           </div>
-          <strong className={increases ? "supplier-price-alert" : undefined} role="status">
-            {increases ? `${increases} ${increases === 1 ? "listing is" : "listings are"} above your saved price` : "No recorded price increases"}
-          </strong>
-          {notice && <p role="status">{notice}</p>}
-          {canCheck && <small>Checks run while Listings is open. Page prices can reflect a default variant or a promotion; verify the actual checkout price.</small>}
+          {!hasProductLinks && !hasBrowserLinks && <small>Add an AliExpress product link to start checks.</small>}
+          {monitoring.browserConnected && <small role="status">{monitoring.browserNotice || (hasBrowserLinks
+            ? "Checks the displayed USD prices for your workspace’s AliExpress links."
+            : "Add a direct aliexpress.com or aliexpress.us item link to check it in your browser.")}</small>}
+          {!monitoring.browserConnected && hasBrowserLinks && <small>For browser price checks, install the DropDesk AliExpress Price Checker extension, then reload DropDesk.</small>}
+          {!monitoring.browserConnected && signedIn && hasProductLinks && <div role="status">
+            {stockError && <p>{stockError}</p>}
+            {pageError && <p>{pageError}</p>}
+            {!stockError && !pageError && <small>{snapshot.checkedAt
+              ? `Last checked ${new Date(snapshot.checkedAt).toLocaleString()}`
+              : monitoring.busy ? "Checking live prices and stock…" : "Waiting for the first live check."}</small>}
+          </div>}
         </section>
       )}
       {children}
-    </PagePricesContext.Provider>
+    </SupplierContext.Provider>
   );
 }

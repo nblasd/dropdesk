@@ -1,7 +1,7 @@
 import { shortDate } from "@/lib/format";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { Source } from "@/components/ui/Source";
-import { SupplierPriceCell } from "./SupplierPrices";
+import { SupplierCells } from "./SupplierPrices";
 import { SourceLinkCell } from "./SourceLinkCell";
 import type { RowHandlers } from "./types";
 
@@ -11,7 +11,8 @@ export function ListingHeader() {
       <th>LISTING TITLE</th>
       <th>SOURCE</th>
       <th>SOURCE LINK</th>
-      <th>ALIEXPRESS PRICE</th>
+      <th>SOURCE PRICE (USD)</th>
+      <th>ALIEXPRESS STOCK</th>
       <th>LISTED</th>
       <th />
     </>
@@ -40,7 +41,7 @@ export function ListingCells({ row, handlers }: { row: Record<string, any>; hand
           onChange={(value) => onUpdateCell(row, "sourceUrl", value)}
         />
       </td>
-      <SupplierPriceCell row={row} />
+      <SupplierCells row={row} canEdit={handlers.canEdit} onVariantChange={(value) => onUpdateCell(row, "aliExpressVariant", value)} />
       <td className="date-cell">{shortDate(row.date)}</td>
       <td>
         <RowMenu onEdit={() => onEditRow(row)} onDelete={() => onDeleteRow(row)} />

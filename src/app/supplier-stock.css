@@ -3,17 +3,10 @@
 .supplier-stock-panel p,.supplier-stock-panel small { margin-top: .3rem; opacity: .85; }
 .supplier-stock-top,.supplier-stock-controls { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .supplier-stock-controls input { width: 3rem; text-align: center; }
-.supplier-stock-controls input,.supplier-stock-panel select { color: inherit; background: transparent; padding: .25rem; border: 1px solid currentColor; border-radius: 5px; }
-.supplier-stock-panel option { color: #111; background: #fff; }
-.supplier-stock-toggle { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
-.supplier-stock-panel ul { margin: 0; padding: 0; list-style: none; }
-.supplier-stock-panel li { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; justify-content: space-between; padding: .45rem 0; }
-.supplier-stock-panel li div { display: grid; gap: .15rem; overflow-wrap: anywhere; }
-.supplier-stock-panel li select { max-width: 100%; }
-
-.supplier-stock-options { margin: .6rem 0; }
-.supplier-stock-options summary { cursor: pointer; font-size: .85rem; }
-.supplier-price-cell { min-width: 180px; }
+.supplier-stock-controls input,.supplier-stock-cell select { color: inherit; background: transparent; padding: .25rem; border: 1px solid currentColor; border-radius: 5px; }
+.supplier-stock-cell option { color: #111; background: #fff; }
+.supplier-price-cell,.supplier-stock-cell { min-width: 145px; }
+.supplier-stock-cell select { display: block; max-width: 165px; margin-top: .4rem; }
 .supplier-price-cell > span,.supplier-price-cell > small { display: block; }
 .supplier-price-alert { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; color: #9f4828; }
 :root[data-tone="dark"] .supplier-price-alert { color: #ffc2a3; }

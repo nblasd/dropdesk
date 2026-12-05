@@ -1,5 +1,6 @@
 import { Bell, ChevronRight, CircleHelp, Menu, Search } from "lucide-react";
 import type { Client, IncomingInvitation, Sheet, Theme } from "@/lib/types";
+import type { SupplierAlert } from "@/hooks/useSupplierMonitoring";
 import { ThemePicker } from "@/components/ui/ThemePicker";
 import { NotificationMenu } from "./NotificationMenu";
 
@@ -17,6 +18,8 @@ type TopbarProps = {
   notificationsOpen: boolean;
   onToggleNotifications: () => void;
   incomingInvitations: IncomingInvitation[];
+  supplierAlerts: SupplierAlert[];
+  onViewSupplierAlert: (clientId: string) => void;
   invitationActionId: string | null;
   onRefreshInvitations: () => void;
   onRespondInvitation: (invitation: IncomingInvitation, action: "accept" | "decline") => void;
@@ -37,11 +40,14 @@ export function Topbar({
   notificationsOpen,
   onToggleNotifications,
   incomingInvitations,
+  supplierAlerts,
+  onViewSupplierAlert,
   invitationActionId,
   onRefreshInvitations,
   onRespondInvitation,
   onHelp,
 }: TopbarProps) {
+  const notificationCount = incomingInvitations.length + supplierAlerts.length;
   return (
     <header className="topbar">
       <button className="nav-toggle" aria-label="Open menu" aria-expanded={navOpen} onClick={onOpenNav}>
@@ -73,17 +79,19 @@ export function Topbar({
           <button
             className="icon-button"
             onClick={onToggleNotifications}
-            aria-label={`Notifications${incomingInvitations.length ? `, ${incomingInvitations.length} pending` : ""}`}
+            aria-label={`Notifications${notificationCount ? `, ${notificationCount} pending` : ""}`}
             aria-expanded={notificationsOpen}
           >
             <Bell size={17} />
-            {incomingInvitations.length > 0 && (
-              <span className="notification-count">{incomingInvitations.length > 9 ? "9+" : incomingInvitations.length}</span>
+            {notificationCount > 0 && (
+              <span className="notification-count">{notificationCount > 9 ? "9+" : notificationCount}</span>
             )}
           </button>
           {notificationsOpen && (
             <NotificationMenu
               invitations={incomingInvitations}
+              supplierAlerts={supplierAlerts}
+              onViewSupplierAlert={onViewSupplierAlert}
               actionId={invitationActionId}
               onRefresh={onRefreshInvitations}
               onRespond={onRespondInvitation}

@@ -1,6 +1,8 @@
 "use client";
 
-import { canonicalAliExpressUrl, usdAmountCents } from "@/lib/supplier-price";
+import { usdAmountCents } from "@/lib/supplier-price";
+import { isAliExpressListing } from "@/lib/supplier-monitor";
+import { aliExpressProductId } from "@/lib/supplier-stock";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -263,10 +265,26 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       sb.from("workspace_members").select("workspace_id,role,shared_table_access").eq("user_id", uid).order("created_at"),
       sb.from("user_profiles").select("public_id").eq("user_id", uid).maybeSingle(),
     ]);
-    let rowResult: any = await sb.from("workspace_rows").select("id,user_id,client_id,workspace_id,sheet,payload").is("deleted_at", null);
+    const loadRows = async (includeWorkspaceId: boolean) => {
+      const batchSize = 250;
+      const data: { id: string; user_id: string; client_id: string | null; workspace_id?: string; sheet: string; payload: Record<string, unknown> }[] = [];
+      let after: string | undefined;
+      do {
+        const table = sb.from("workspace_rows");
+        const query = (includeWorkspaceId
+          ? table.select("id,user_id,client_id,workspace_id,sheet,payload")
+          : table.select("id,user_id,client_id,sheet,payload")).is("deleted_at", null).order("id").limit(batchSize);
+        const { data: batch, error } = await (after ? query.gt("id", after) : query);
+        if (error) return { data: null, error };
+        data.push(...batch);
+        after = batch.length === batchSize ? batch.at(-1)?.id : undefined;
+      } while (after);
+      return { data, error: null };
+    };
+    let rowResult = await loadRows(true);
     if (rowResult.error && (rowResult.error.code === "42703" || rowResult.error.code === "PGRST204")) {
       // Shared-table migration not applied yet: keep the app working with client rows only.
-      rowResult = await sb.from("workspace_rows").select("id,user_id,client_id,sheet,payload").is("deleted_at", null);
+      rowResult = await loadRows(false);
       setSharedRowsReady(false);
     }
     if (profileResult.error)
@@ -340,7 +358,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     });
     // Shared workspace table (no client) lives under a sentinel key.
     next[WORKSPACE_SCOPE_ID] = emptyWorkspaceData();
-    rowResult.data?.forEach((row: any) => {
+    rowResult.data?.forEach((row) => {
       if (row.client_id === null || row.client_id === undefined) {
         if (row.workspace_id === initialWorkspaceId && row.sheet === "Product hunting")
           next[WORKSPACE_SCOPE_ID]["Product hunting"].push({ ...row.payload, __rowId: row.id, __createdBy: row.user_id });
@@ -630,6 +648,12 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       toast("The source link must start with https://");
       return;
     }
+    const source = sourceFromUrl(sourceUrl);
+    const supplierPrice = isAliExpressListing({ source, sourceUrl }) ? dialogs.listingSourcePrice.trim() : "";
+    if (supplierPrice && usdAmountCents(supplierPrice) === null) {
+      toast("Enter a USD amount like 1.99, or leave the source price blank");
+      return;
+    }
     const listed = isoDateToShort(dialogs.listingListedDate);
     if (!listed) {
       toast("Choose the date the listing went live");
@@ -639,13 +663,15 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       __rowId: newRowKey(),
       id: `LST-${Math.floor(1000 + Math.random() * 9000)}`,
       title,
-      source: sourceFromUrl(sourceUrl),
+      source,
       sourceUrl,
+      ...(supplierPrice ? { supplierPrice } : {}),
       date: listed,
     };
     setRows("Listings", [newListing, ...(data[active]?.["Listings"] ?? [])]);
     dialogs.setListingTitle("");
     dialogs.setListingSourceUrl("");
+    dialogs.setListingSourcePrice("");
     dialogs.setListingListedDate("");
     dialogs.setModal(null);
     toast("Listing added to the listing table");
@@ -769,7 +795,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const beginEditRow = (row: Record<string, any>) => {
     if (!canWriteWorkspace) return toast("Your role is read-only");
     dialogs.setEditingRow(row);
-    const priceFields = !customTable && sheet === "Listings" && (canonicalAliExpressUrl(row.sourceUrl) || row.source === "AliExpress")
+    const priceFields = !customTable && sheet === "Listings"
       ? { supplierPrice: row.supplierPrice ?? "", supplierPriceObserved: row.supplierPriceObserved ?? "" } : {};
     dialogs.setEditDraft({ ...row, ...priceFields, ...(sheet === "Product hunting" ? { ebayUrl: row.ebayUrl ?? "" } : {}) });
     dialogs.setModal("edit");
@@ -780,18 +806,20 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     if (!dialogs.editingRow) return;
     const key = rowKey(dialogs.editingRow);
     const nextDraft = { ...dialogs.editDraft };
-    if (!customTable && sheet === "Listings" && "supplierPrice" in nextDraft) {
+    if (!customTable && sheet === "Listings") {
+      const oldUrl = dialogs.editingRow.sourceUrl;
+      const newUrl = nextDraft.sourceUrl;
+      const changedProduct = oldUrl !== newUrl && (!aliExpressProductId(newUrl) || aliExpressProductId(oldUrl) !== aliExpressProductId(newUrl));
+      if (oldUrl !== newUrl && nextDraft.source === dialogs.editingRow.source) nextDraft.source = sourceFromUrl(newUrl);
       for (const field of ["supplierPrice", "supplierPriceObserved"]) {
-        const value = String(nextDraft[field] ?? "").trim();
+        const value = isAliExpressListing(nextDraft) ? String(nextDraft[field] ?? "").trim() : "";
         if (value && usdAmountCents(value) === null) return toast("Enter a USD amount like 1.99, or leave the price blank");
         nextDraft[field] = value;
       }
-      if (nextDraft.supplierPriceObserved !== (dialogs.editingRow.supplierPriceObserved ?? ""))
-        nextDraft.supplierPriceObservedAt = Date.now();
-      else if (canonicalAliExpressUrl(nextDraft.sourceUrl) !== canonicalAliExpressUrl(dialogs.editingRow.sourceUrl)) {
-        nextDraft.supplierPriceObserved = "";
-        delete nextDraft.supplierPriceObservedAt;
-      }
+      if (changedProduct) delete nextDraft.aliExpressVariant;
+      if (changedProduct && nextDraft.supplierPriceObserved === String(dialogs.editingRow.supplierPriceObserved ?? "")) nextDraft.supplierPriceObserved = "";
+      if (!nextDraft.supplierPriceObserved) delete nextDraft.supplierPriceObservedAt;
+      else if (nextDraft.supplierPriceObserved !== String(dialogs.editingRow.supplierPriceObserved ?? "")) nextDraft.supplierPriceObservedAt = Date.now();
     }
     if (!customTable && sheet === "Product hunting") {
       if (!String(nextDraft.ebayUrl ?? "").trim()) {
@@ -879,9 +907,13 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       return;
     }
     const numeric = ["cost", "price", "sale", "fee", "earnings", "profit", "margin", "quantity", "adFees"].includes(key);
-    if (targetSheet === "Listings" && key === "sourceUrl" && canonicalAliExpressUrl(old.sourceUrl) !== canonicalAliExpressUrl(value)) {
-      old.supplierPriceObserved = "";
-      delete old.supplierPriceObservedAt;
+    if (targetSheet === "Listings" && key === "sourceUrl" && old.sourceUrl !== value) {
+      old.source = sourceFromUrl(value);
+      if (!aliExpressProductId(value) || aliExpressProductId(old.sourceUrl) !== aliExpressProductId(value)) {
+        old.supplierPriceObserved = "";
+        delete old.supplierPriceObservedAt;
+        delete old.aliExpressVariant;
+      }
     }
     old[key] = numeric ? parseFloat(value) || 0 : value;
     if (targetSheet === "Product hunting" && ["cost", "price"].includes(key)) {

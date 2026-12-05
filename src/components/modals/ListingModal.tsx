@@ -1,10 +1,14 @@
 import { ClipboardList, Plus } from "lucide-react";
+import { sourceFromUrl } from "@/lib/format";
+import { isAliExpressListing } from "@/lib/supplier-monitor";
 
 export function ListingModal({
   title,
   setTitle,
   sourceUrl,
   setSourceUrl,
+  sourcePrice,
+  setSourcePrice,
   listedDate,
   setListedDate,
   onAdd,
@@ -13,6 +17,8 @@ export function ListingModal({
   setTitle: (value: string) => void;
   sourceUrl: string;
   setSourceUrl: (value: string) => void;
+  sourcePrice: string;
+  setSourcePrice: (value: string) => void;
   listedDate: string;
   setListedDate: (value: string) => void;
   onAdd: () => void;
@@ -35,6 +41,12 @@ export function ListingModal({
 
       <label htmlFor="listing-source-link">SOURCE LINK</label>
       <input id="listing-source-link" type="url" className="modal-input" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://..." required />
+
+      {isAliExpressListing({ sourceUrl, source: sourceFromUrl(sourceUrl) }) && <>
+        <label htmlFor="listing-source-price">SOURCE PRICE (USD)</label>
+        <input id="listing-source-price" inputMode="decimal" className="modal-input" value={sourcePrice}
+          onChange={(e) => setSourcePrice(e.target.value)} placeholder="e.g. 1.99" />
+      </>}
 
       <label htmlFor="listing-date">LISTED DATE</label>
       <input id="listing-date" type="date" className="modal-input" value={listedDate} onChange={(e) => setListedDate(e.target.value)} required />

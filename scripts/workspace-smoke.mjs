@@ -301,8 +301,22 @@ try {
   await capture(cdp, screenshotDir, "07-desktop-listing-modal.png");
   await setField(cdp, "#listing-title", "Portable Espresso Maker — Cream");
   await setField(cdp, "#listing-source-link", "https://www.aliexpress.com/item/100500123456.html");
+  await waitFor(cdp, "Boolean(document.querySelector('#listing-source-price'))", "AliExpress source price field");
+  await setField(cdp, "#listing-source-price", "14.50");
   await clickSelector(cdp, ".modal .modal-submit");
   await waitFor(cdp, "!document.querySelector('.modal') && Array.from(document.querySelectorAll('.title-input')).some(input => input.value === 'Portable Espresso Maker — Cream')", "listing creation");
+  await waitFor(cdp, "document.querySelector('.supplier-price-cell')?.innerText.includes('$14.50')", "saved source price in the table");
+  await clickSelector(cdp, ".data-table tbody tr:first-child .row-more");
+  await waitFor(cdp, "Boolean(document.querySelector('.row-menu'))", "listing row menu");
+  await clickText(cdp, ".row-menu button", "Edit row");
+  await assertModal(cdp, "Edit row", "Listing edit");
+  await setField(cdp, "#edit-supplierPriceObserved", "16.00");
+  await clickText(cdp, ".modal button.primary", "Save changes");
+  await waitFor(cdp, "document.querySelector('.supplier-price-cell')?.innerText.includes('Up $1.50')", "listing price increase");
+  await clickSelector(cdp, ".notification-wrap .icon-button");
+  await waitFor(cdp, "document.querySelector('.notifications-menu')?.innerText.includes('$1.50 above source price')", "price increase notification");
+  await clickText(cdp, ".notifications-menu button", "View listings");
+  await waitFor(cdp, "!document.querySelector('.notifications-menu')", "notification opens listings");
 
   await clickText(cdp, ".sheet-tabs button", "Orders");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 756, height: 619, deviceScaleFactor: 1, mobile: false });

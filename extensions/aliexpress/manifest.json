@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "DropDesk AliExpress Price Checker",
+  "version": "1.0.0",
+  "description": "Read displayed AliExpress prices for listings you choose to check in DropDesk.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2CIazql5dyE6sy5pgU1y2DSdwv2PopZGq45/vyqF6lvRS01/sCg1tt9kJh8nibSiGqtXjvYHedDjRC2x73itMKsuF4DSlx5B+Gx4BiG3S9BLTajLeMJux3ebJjJWi40qUDh1Zb76Y28FlVStIBx4ApRnTwK0LgnTvuDjJvLPs70S4xAc+AaixA8JtRsqz5dyGptkCsJ73vIKnWeaIV+zaaBhtFgLyEdBukMDg+eO/gQfKgNIMq8mEIEhcJC4i+9r936JnM/ox/vpSpO6dQChEzCd/l5t3K4FhuPS+ZiAa6CYHwKqhPmubhQ4Gsfo72PCoD3znToG8cQp1/ilMQ/28QIDAQAB",
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://*.aliexpress.com/*", "https://*.aliexpress.us/*"],
+  "externally_connectable": {
+    "matches": ["https://dropdesk-eta.vercel.app/*", "http://localhost/*", "http://127.0.0.1/*"]
+  }
+}

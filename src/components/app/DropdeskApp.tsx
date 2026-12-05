@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 
 import { WORKSPACE_SCOPE_ID } from "@/lib/constants";
+import { sourceFromUrl } from "@/lib/format";
+import { isAliExpressListing } from "@/lib/supplier-monitor";
 import type { BuiltInTable } from "@/lib/types";
 import { useAuth, type SessionHandler } from "@/hooks/useAuth";
 import { useInvitations } from "@/hooks/useInvitations";
+import { useSupplierMonitoring } from "@/hooks/useSupplierMonitoring";
 import { useTeam } from "@/hooks/useTeam";
 import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
@@ -23,7 +26,6 @@ import { Topbar } from "@/components/layout/Topbar";
 import { OverviewPage } from "@/components/overview/OverviewPage";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import { SheetPage } from "@/components/sheet/SheetPage";
-import { SupplierStockPanel } from "@/components/sheet/SupplierStockPanel";
 import { AddClientModal } from "@/components/modals/AddClientModal";
 import { AuthModal } from "@/components/modals/AuthModal";
 import { ClientSettingsModal } from "@/components/modals/ClientSettingsModal";
@@ -47,7 +49,7 @@ export function DropdeskApp() {
   const team = useTeam({ supabase: auth.supabase, userId: auth.userId, toast });
   const workspace = useWorkspaceData({ auth, team, dialogs, toast });
   sessionHandlerRef.current = (sb, userId) => workspace.loadWorkspace(sb, userId);
-  const getStockToken = useCallback(async () => {
+  const getSupplierToken = useCallback(async () => {
     const result = await auth.supabase?.auth.getSession();
     return result?.data.session?.access_token ?? null;
   }, [auth.supabase]);
@@ -57,6 +59,11 @@ export function DropdeskApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const supplierMonitoring = useSupplierMonitoring({
+    scope: auth.userId && team.selectedWorkspaceId ? `${auth.userId}:${team.selectedWorkspaceId}` : null,
+    clients: workspace.visibleClients.map(({ id, name }) => ({ id, name, rows: workspace.visibleData[id]?.Listings ?? [] })),
+    getToken: getSupplierToken,
+  });
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("demo") === "1";
@@ -135,9 +142,15 @@ export function DropdeskApp() {
         : "DELETE"
       : undefined;
 
+  const editSource = dialogs.editDraft.sourceUrl !== dialogs.editingRow?.sourceUrl && dialogs.editDraft.source === dialogs.editingRow?.source
+    ? sourceFromUrl(dialogs.editDraft.sourceUrl)
+    : dialogs.editDraft.source;
+  const editingSupplier = isAliExpressListing({ source: editSource, sourceUrl: dialogs.editDraft.sourceUrl });
+
   const rowHandlers = {
     selectedRows: workspace.selectedRows,
     allSelected: workspace.allVisibleSelected,
+    canEdit: !auth.userEmail || team.userRole !== "viewer",
     rowKey: workspace.rowKey,
     onToggleSelect: workspace.toggleRowSelection,
     onSelectAll: workspace.toggleVisibleSelection,
@@ -220,6 +233,14 @@ export function DropdeskApp() {
                 if (opening) void invitations.refreshIncomingInvitations();
               }}
               incomingInvitations={invitations.incomingInvitations}
+              supplierAlerts={supplierMonitoring.alerts}
+              onViewSupplierAlert={(clientId) => {
+                workspace.setActive(clientId);
+                workspace.setSheet("Listings");
+                workspace.setQuery("");
+                workspace.setSourceFilter("All sources");
+                setNotificationsOpen(false);
+              }}
               invitationActionId={invitations.invitationActionId}
               onRefreshInvitations={() => void invitations.refreshIncomingInvitations()}
               onRespondInvitation={(invitation, action) => void invitations.respondToInvitation(invitation, action)}
@@ -286,24 +307,11 @@ export function DropdeskApp() {
                 />
               ) : (
                 <SheetPage
-                  supplierPrice={workspace.sheet === "Listings" && !workspace.customTable && workspace.current ? {
+                  supplierMonitoring={workspace.sheet === "Listings" && !workspace.customTable && workspace.current ? {
                     clientId: workspace.current.id,
-                    cacheScope: `${auth.userId ?? "demo"}:${workspace.current.id}`,
-                    getToken: getStockToken,
+                    signedIn: !!auth.userId,
+                    monitoring: supplierMonitoring,
                   } : undefined}
-                  supplierStock={workspace.sheet === "Listings" && !workspace.customTable && workspace.current &&
-                    <SupplierStockPanel
-                      key={`${auth.userId ?? "demo"}:${workspace.current.id}`}
-                      rows={workspace.rows}
-                      cacheScope={`${auth.userId ?? "demo"}:${workspace.current.id}`}
-                      canEdit={team.userRole !== "viewer"}
-                      getToken={getStockToken}
-                      onVariantChange={(row, variant) => {
-                        const index = workspace.rows.indexOf(row);
-                        if (index >= 0) workspace.updateCell(index, "aliExpressVariant", variant);
-                      }}
-                    />
-                  }
                   current={workspace.current}
                   workspaceScope={workspace.workspaceScope}
                   sheet={workspace.sheet}
@@ -377,6 +385,8 @@ export function DropdeskApp() {
               setTitle={dialogs.setListingTitle}
               sourceUrl={dialogs.listingSourceUrl}
               setSourceUrl={dialogs.setListingSourceUrl}
+              sourcePrice={dialogs.listingSourcePrice}
+              setSourcePrice={dialogs.setListingSourcePrice}
               listedDate={dialogs.listingListedDate}
               setListedDate={dialogs.setListingListedDate}
               onAdd={workspace.addListing}
@@ -392,7 +402,10 @@ export function DropdeskApp() {
                   key !== "id" &&
                   key !== "__rowId" &&
                   key !== "__createdBy" &&
-                  (workspace.customTable || !["profit", "margin", "earnings", "aliExpressVariant", "supplierPriceObservedAt"].includes(key)),
+                  (workspace.customTable || (
+                    !["profit", "margin", "earnings", "aliExpressVariant", "supplierPriceObservedAt"].includes(key) &&
+                    (editingSupplier || !["supplierPrice", "supplierPriceObserved"].includes(key))
+                  )),
               )}
               setDraft={dialogs.setEditDraft}
               onSave={workspace.saveEditedRow}

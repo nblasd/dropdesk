@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import type { Client, CustomTable, Sheet } from "@/lib/types";
+import type { SupplierMonitoring } from "@/hooks/useSupplierMonitoring";
 import { ClientContextBar } from "./ClientContextBar";
 import { DataTable } from "./DataTable";
 import { OrderTotals, type OrderTotalsValue } from "./OrderTotals";
@@ -11,8 +11,7 @@ import { TableToolbar } from "./TableToolbar";
 import type { AttributionResolver, RowHandlers } from "./types";
 
 type SheetPageProps = {
-  supplierStock?: ReactNode;
-  supplierPrice?: { clientId: string; cacheScope: string; getToken: () => Promise<string | null> };
+  supplierMonitoring?: { clientId: string; signedIn: boolean; monitoring: SupplierMonitoring };
   current?: Client;
   workspaceScope: boolean;
   sheet: Sheet;
@@ -46,8 +45,7 @@ type SheetPageProps = {
 };
 
 export function SheetPage({
-  supplierStock,
-  supplierPrice,
+  supplierMonitoring,
   current,
   workspaceScope,
   sheet,
@@ -79,6 +77,18 @@ export function SheetPage({
   onRetrySync,
   onShowToast,
 }: SheetPageProps) {
+  const table = (
+    <DataTable
+      sheet={sheet}
+      customTable={customTable}
+      filtered={filtered}
+      query={query}
+      workspaceScope={workspaceScope}
+      handlers={{ ...handlers, allSelected: allVisibleSelected, selectedRows }}
+      attributionFor={attributionFor}
+      onAddRow={onAddRow}
+    />
+  );
   return (
     <>
       <ClientContextBar current={current} onOpenSettings={onOpenSettings} />
@@ -101,7 +111,6 @@ export function SheetPage({
         syncError={syncError}
         onRetrySync={onRetrySync}
       />
-      {supplierStock && <details className="supplier-stock-options"><summary>Optional stock checks (API)</summary>{supplierStock}</details>}
       <TableToolbar
         sheet={sheet}
         customTable={customTable}
@@ -116,18 +125,7 @@ export function SheetPage({
         onShowToast={onShowToast}
       />
       {ordersTotals && <OrderTotals totals={ordersTotals} />}
-      <SupplierPrices key={supplierPrice?.cacheScope ?? sheet} rows={supplierPrice ? rows : []} {...supplierPrice}>
-        <DataTable
-          sheet={sheet}
-          customTable={customTable}
-          filtered={filtered}
-          query={query}
-          workspaceScope={workspaceScope}
-          handlers={{ ...handlers, allSelected: allVisibleSelected, selectedRows }}
-          attributionFor={attributionFor}
-          onAddRow={onAddRow}
-        />
-      </SupplierPrices>
+      {supplierMonitoring ? <SupplierPrices rows={rows} {...supplierMonitoring}>{table}</SupplierPrices> : table}
       <TableFooter filteredCount={filtered.length} totalCount={rows.length} />
     </>
   );

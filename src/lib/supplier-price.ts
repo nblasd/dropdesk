@@ -1,4 +1,4 @@
-export type PagePrice = { cents: number | null; checkedAt: number };
+export type PagePrice = { cents: number | null; checkedAt: number; source?: "AliExpress price" | "Browser price"; currencyMismatch?: boolean };
 export const PRICE_STALE_MS = 4 * 60 * 60 * 1000;
 export const PRICE_BATCH_SIZE = 25;
 const supportedHosts = new Set(["www.aliexpress.com", "aliexpress.com", "www.aliexpress.us", "aliexpress.us", "m.aliexpress.com"]);
@@ -15,9 +15,27 @@ export function canonicalAliExpressUrl(input: unknown): string | null {
   } catch { return null; }
 }
 
-export function usdAmountCents(input: unknown): number | null {
+export function browserAliExpressUrl(input: unknown): string | null {
   if (typeof input !== "string") return null;
-  const match = input.trim().match(/^(\d{1,6})(?:\.(\d{1,2}))?$/);
+  try {
+    const saved = new URL(input.trim());
+    if (saved.protocol !== "https:" || saved.port || saved.username || saved.password) return null;
+    if (saved.hostname === "a.aliexpress.com" && /^\/_[a-z\d]+\/?$/i.test(saved.pathname))
+      return `${saved.origin}${saved.pathname.replace(/\/$/, "")}`;
+    const canonical = canonicalAliExpressUrl(saved.href);
+    if (!canonical) return null;
+    const product = new URL(canonical);
+    for (const key of ["sku_id", "skuId"]) {
+      const sku = saved.searchParams.get(key);
+      if (sku && /^\d{1,24}$/.test(sku)) product.searchParams.set(key, sku);
+    }
+    return product.href;
+  } catch { return null; }
+}
+
+export function usdAmountCents(input: unknown): number | null {
+  if (typeof input !== "string" && typeof input !== "number") return null;
+  const match = String(input).trim().match(/^(\d{1,6})(?:\.(\d{1,2}))?$/);
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : null;
 }
 
@@ -56,8 +74,8 @@ export function listingPriceStatus(saved: unknown, manual: unknown, page: PagePr
   const current = readPage ? page.cents : entered;
   return {
     baseline, current,
-    source: current === null ? null : readPage ? "Page price" : "Manual price",
-    pageStatus: expired ? "Page price is stale" : page?.cents === null ? "Page price unverified" : null,
+    source: current === null ? null : readPage ? page.source ?? "Page price" : "Manual price",
+    pageStatus: expired ? "Live price is stale" : page?.currencyMismatch ? "AliExpress price is in another currency" : page?.cents === null ? "Live price unverified" : null,
     increase: current !== null && baseline !== null && current > baseline ? current - baseline : null,
   };
 }

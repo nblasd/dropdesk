@@ -3,6 +3,7 @@ import type { Attribution } from "@/lib/types";
 export type RowHandlers = {
   selectedRows: string[];
   allSelected: boolean;
+  canEdit: boolean;
   rowKey: (row: Record<string, any>) => string;
   onToggleSelect: (key: string) => void;
   onSelectAll: () => void;

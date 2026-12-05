@@ -19,7 +19,7 @@ async function checkProduct(id: string, destination: string, credentials: { key:
     app_key: credentials.key, session: credentials.token, method: "aliexpress.ds.product.get",
     sign_method: "hmac", timestamp: platformTimestamp(), format: "json", v: "2.0",
     product_id: id, ship_to_country: destination, target_language: "EN",
-    ...(destination === "US" ? { target_currency: "USD" } : {}),
+    target_currency: "USD",
   };
   const unsigned = Object.keys(params).sort().map((key) => key + params[key]).join("");
   params.sign = createHmac("md5", credentials.secret).update(unsigned).digest("hex").toUpperCase();
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const auth = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!auth || !url || !anon) return json({ error: "Sign in to use live stock checks." }, 401);
+  if (!auth || !url || !anon) return json({ error: "Sign in to check AliExpress prices and stock." }, 401);
   const supabase = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
   let userId: string | undefined;
   try {
@@ -47,15 +47,15 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: "Could not verify your sign-in. Try again." }, 503);
   }
-  if (!userId) return json({ error: "Sign in again to check stock." }, 401);
+  if (!userId) return json({ error: "Sign in again to check AliExpress." }, 401);
 
   const allowed = (process.env.ALIEXPRESS_STOCK_USER_IDS ?? "").split(",").map((value) => value.trim());
   const key = process.env.ALIEXPRESS_APP_KEY;
   const secret = process.env.ALIEXPRESS_APP_SECRET;
   const token = process.env.ALIEXPRESS_ACCESS_TOKEN;
   if (!key || !secret || !token || !allowed.some(Boolean))
-    return json({ error: "Live checks need an authorized AliExpress API connection." }, 503);
-  if (!allowed.includes(userId)) return json({ error: "Live stock checks are not enabled for this account." }, 403);
+    return json({ error: "Connect the AliExpress API to check live prices and stock." }, 503);
+  if (!allowed.includes(userId)) return json({ error: "Live AliExpress checks are not enabled for this account." }, 403);
 
   let body: { ids?: unknown; destination?: unknown };
   try {

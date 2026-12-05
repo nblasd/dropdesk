@@ -54,22 +54,25 @@ export async function POST(req: Request) {
     const { data: auth, error } = await supabase.auth.getUser(token);
     if (error || !auth.user) return json({ error: "Sign in again to check supplier prices." }, 401);
     const body = await req.text();
-    const clientId = body.length < 500 ? JSON.parse(body)?.clientId : null;
+    const { clientId, after } = body.length < 1000 ? JSON.parse(body) ?? {} : {};
     if (typeof clientId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(clientId))
       return json({ error: "Select a valid DropDesk client." }, 400);
-    // Read only rows visible to this account under the existing Supabase policies.
-    const { data, error: readError } = await supabase.from("workspace_rows").select("payload").eq("client_id", clientId)
-      .eq("sheet", "Listings").is("deleted_at", null).limit(250);
+    if (after !== undefined && (typeof after !== "string" || !after || after.length > 256))
+      return json({ error: "Invalid price-check cursor." }, 400);
+    // Read only saved rows visible to this account under the existing Supabase policies.
+    const query = supabase.from("workspace_rows").select("id,payload").eq("client_id", clientId)
+      .eq("sheet", "Listings").is("deleted_at", null).order("id").limit(PRICE_BATCH_SIZE + 1);
+    const { data, error: readError } = await (after ? query.gt("id", after) : query);
     if (readError || !data) return json({ error: "Could not load saved links for this client." }, 403);
-    const unique = [...new Set(data.flatMap(({ payload }) => {
+    const batch = data.slice(0, PRICE_BATCH_SIZE);
+    const unique = [...new Set(batch.flatMap(({ payload }) => {
       const link = canonicalAliExpressUrl(payload?.sourceUrl);
       return link ? [link] : [];
     }))];
-    if (unique.length > PRICE_BATCH_SIZE) return json({ error: "This check supports up to 25 distinct AliExpress links per client." }, 400);
     const results: Record<string, PagePrice> = {};
     for (let index = 0; index < unique.length; index += 4) {
       await Promise.all(unique.slice(index, index + 4).map(async (link) => { results[link] = await checkPage(link); }));
     }
-    return json({ results });
+    return json({ results, next: data.length > batch.length ? batch.at(-1)?.id : undefined });
   } catch { return json({ error: "Could not check prices. Try again later." }, 400); }
 }
