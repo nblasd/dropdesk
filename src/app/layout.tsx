@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./landing.css";
 import "./access.css";
+import "./supplier-stock.css";
 
 export const metadata: Metadata = {
   title: "Dropdesk — your dropshipping workspace",

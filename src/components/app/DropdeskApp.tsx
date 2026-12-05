@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 
 import { WORKSPACE_SCOPE_ID } from "@/lib/constants";
@@ -23,6 +23,7 @@ import { Topbar } from "@/components/layout/Topbar";
 import { OverviewPage } from "@/components/overview/OverviewPage";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 import { SheetPage } from "@/components/sheet/SheetPage";
+import { SupplierStockPanel } from "@/components/sheet/SupplierStockPanel";
 import { AddClientModal } from "@/components/modals/AddClientModal";
 import { AuthModal } from "@/components/modals/AuthModal";
 import { ClientSettingsModal } from "@/components/modals/ClientSettingsModal";
@@ -46,6 +47,10 @@ export function DropdeskApp() {
   const team = useTeam({ supabase: auth.supabase, userId: auth.userId, toast });
   const workspace = useWorkspaceData({ auth, team, dialogs, toast });
   sessionHandlerRef.current = (sb, userId) => workspace.loadWorkspace(sb, userId);
+  const getStockToken = useCallback(async () => {
+    const result = await auth.supabase?.auth.getSession();
+    return result?.data.session?.access_token ?? null;
+  }, [auth.supabase]);
   const invitations = useInvitations({ auth, team, workspace, dialogs, toast });
 
   const [demoMode, setDemoMode] = useState(false);
@@ -281,6 +286,19 @@ export function DropdeskApp() {
                 />
               ) : (
                 <SheetPage
+                  supplierStock={workspace.sheet === "Listings" && !workspace.customTable && workspace.current &&
+                    <SupplierStockPanel
+                      key={`${auth.userId ?? "demo"}:${workspace.current.id}`}
+                      rows={workspace.rows}
+                      cacheScope={`${auth.userId ?? "demo"}:${workspace.current.id}`}
+                      canEdit={team.userRole !== "viewer"}
+                      getToken={getStockToken}
+                      onVariantChange={(row, variant) => {
+                        const index = workspace.rows.indexOf(row);
+                        if (index >= 0) workspace.updateCell(index, "aliExpressVariant", variant);
+                      }}
+                    />
+                  }
                   current={workspace.current}
                   workspaceScope={workspace.workspaceScope}
                   sheet={workspace.sheet}

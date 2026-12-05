@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Client, CustomTable, Sheet } from "@/lib/types";
 import { ClientContextBar } from "./ClientContextBar";
 import { DataTable } from "./DataTable";
@@ -9,6 +10,7 @@ import { TableToolbar } from "./TableToolbar";
 import type { AttributionResolver, RowHandlers } from "./types";
 
 type SheetPageProps = {
+  supplierStock?: ReactNode;
   current?: Client;
   workspaceScope: boolean;
   sheet: Sheet;
@@ -42,6 +44,7 @@ type SheetPageProps = {
 };
 
 export function SheetPage({
+  supplierStock,
   current,
   workspaceScope,
   sheet,
@@ -95,6 +98,7 @@ export function SheetPage({
         syncError={syncError}
         onRetrySync={onRetrySync}
       />
+      {supplierStock}
       <TableToolbar
         sheet={sheet}
         customTable={customTable}
