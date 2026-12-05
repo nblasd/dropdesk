@@ -27,16 +27,18 @@ export function RowEditModal({
         <Settings2 size={19} />
       </span>
       <h2>Edit row</h2>
-      <p>Update this {title.toLowerCase()} record. Calculated profit fields update automatically.</p>
+      <p>Update this {title.toLowerCase()} record.</p>
 
       <div className="row-edit-fields">
         {fields.map((field) => (
           <label key={field} className="row-edit-field" htmlFor={`edit-${field}`}>
-            <span>{field.replace(/([A-Z])/g, " $1").replaceAll("_", " ").toUpperCase()}</span>
+            <span>{field === "supplierPrice" ? "SAVED ALIEXPRESS PRICE (USD)" : field === "supplierPriceObserved" ? "LATEST ALIEXPRESS PRICE (USD)" : field.replace(/([A-Z])/g, " $1").replaceAll("_", " ").toUpperCase()}</span>
             <input
               id={`edit-${field}`}
               autoFocus={fields[0] === field}
               type={typeof draft[field] === "number" ? "number" : "text"}
+              inputMode={field === "supplierPrice" || field === "supplierPriceObserved" ? "decimal" : undefined}
+              placeholder={field === "supplierPrice" || field === "supplierPriceObserved" ? "e.g. 1.99" : undefined}
               step={typeof draft[field] === "number" ? "0.01" : undefined}
               className="modal-input"
               value={draft[field] ?? ""}

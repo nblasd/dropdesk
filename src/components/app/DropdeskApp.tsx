@@ -286,6 +286,11 @@ export function DropdeskApp() {
                 />
               ) : (
                 <SheetPage
+                  supplierPrice={workspace.sheet === "Listings" && !workspace.customTable && workspace.current ? {
+                    clientId: workspace.current.id,
+                    cacheScope: `${auth.userId ?? "demo"}:${workspace.current.id}`,
+                    getToken: getStockToken,
+                  } : undefined}
                   supplierStock={workspace.sheet === "Listings" && !workspace.customTable && workspace.current &&
                     <SupplierStockPanel
                       key={`${auth.userId ?? "demo"}:${workspace.current.id}`}
@@ -387,7 +392,7 @@ export function DropdeskApp() {
                   key !== "id" &&
                   key !== "__rowId" &&
                   key !== "__createdBy" &&
-                  (workspace.customTable || !["profit", "margin", "earnings"].includes(key)),
+                  (workspace.customTable || !["profit", "margin", "earnings", "aliExpressVariant", "supplierPriceObservedAt"].includes(key)),
               )}
               setDraft={dialogs.setEditDraft}
               onSave={workspace.saveEditedRow}

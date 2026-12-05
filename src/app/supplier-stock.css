@@ -10,3 +10,10 @@
 .supplier-stock-panel li { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; justify-content: space-between; padding: .45rem 0; }
 .supplier-stock-panel li div { display: grid; gap: .15rem; overflow-wrap: anywhere; }
 .supplier-stock-panel li select { max-width: 100%; }
+
+.supplier-stock-options { margin: .6rem 0; }
+.supplier-stock-options summary { cursor: pointer; font-size: .85rem; }
+.supplier-price-cell { min-width: 180px; }
+.supplier-price-cell > span,.supplier-price-cell > small { display: block; }
+.supplier-price-alert { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; color: #9f4828; }
+:root[data-tone="dark"] .supplier-price-alert { color: #ffc2a3; }

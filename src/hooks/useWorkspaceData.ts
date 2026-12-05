@@ -1,5 +1,7 @@
 "use client";
 
+import { canonicalAliExpressUrl, usdAmountCents } from "@/lib/supplier-price";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -767,7 +769,9 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const beginEditRow = (row: Record<string, any>) => {
     if (!canWriteWorkspace) return toast("Your role is read-only");
     dialogs.setEditingRow(row);
-    dialogs.setEditDraft({ ...row, ...(sheet === "Product hunting" ? { ebayUrl: row.ebayUrl ?? "" } : {}) });
+    const priceFields = !customTable && sheet === "Listings" && (canonicalAliExpressUrl(row.sourceUrl) || row.source === "AliExpress")
+      ? { supplierPrice: row.supplierPrice ?? "", supplierPriceObserved: row.supplierPriceObserved ?? "" } : {};
+    dialogs.setEditDraft({ ...row, ...priceFields, ...(sheet === "Product hunting" ? { ebayUrl: row.ebayUrl ?? "" } : {}) });
     dialogs.setModal("edit");
   };
 
@@ -776,6 +780,19 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     if (!dialogs.editingRow) return;
     const key = rowKey(dialogs.editingRow);
     const nextDraft = { ...dialogs.editDraft };
+    if (!customTable && sheet === "Listings" && "supplierPrice" in nextDraft) {
+      for (const field of ["supplierPrice", "supplierPriceObserved"]) {
+        const value = String(nextDraft[field] ?? "").trim();
+        if (value && usdAmountCents(value) === null) return toast("Enter a USD amount like 1.99, or leave the price blank");
+        nextDraft[field] = value;
+      }
+      if (nextDraft.supplierPriceObserved !== (dialogs.editingRow.supplierPriceObserved ?? ""))
+        nextDraft.supplierPriceObservedAt = Date.now();
+      else if (canonicalAliExpressUrl(nextDraft.sourceUrl) !== canonicalAliExpressUrl(dialogs.editingRow.sourceUrl)) {
+        nextDraft.supplierPriceObserved = "";
+        delete nextDraft.supplierPriceObservedAt;
+      }
+    }
     if (!customTable && sheet === "Product hunting") {
       if (!String(nextDraft.ebayUrl ?? "").trim()) {
         toast("Add the eBay product link before saving");
@@ -862,6 +879,10 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       return;
     }
     const numeric = ["cost", "price", "sale", "fee", "earnings", "profit", "margin", "quantity", "adFees"].includes(key);
+    if (targetSheet === "Listings" && key === "sourceUrl" && canonicalAliExpressUrl(old.sourceUrl) !== canonicalAliExpressUrl(value)) {
+      old.supplierPriceObserved = "";
+      delete old.supplierPriceObservedAt;
+    }
     old[key] = numeric ? parseFloat(value) || 0 : value;
     if (targetSheet === "Product hunting" && ["cost", "price"].includes(key)) {
       old.profit = +(old.price * 0.87 - old.cost).toFixed(2);
