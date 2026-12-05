@@ -55,7 +55,7 @@ Choose the exact variant in the stock column when a product has multiple variant
 
 ### Browser price checks
 
-In desktop Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select the [`extensions/aliexpress`](extensions/aliexpress) folder. Reload the updated DropDesk app at `localhost`, `127.0.0.1`, or `dropdesk-eta.vercel.app`. Open **Listings** and select **Check AliExpress**.
+Download the ZIP from [DropDesk’s Chrome extension page](https://dropdesk-eta.vercel.app/extension) and extract it. In desktop Chrome or Edge, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted `dropdesk-aliexpress` folder. Reload DropDesk, open **Listings**, and select **Check AliExpress**. The download is built from the files in [`extensions/aliexpress`](extensions/aliexpress).
 
 One click checks the workspace’s distinct AliExpress product links, including `a.aliexpress.com` share links that open a product. The extension opens one temporary tab at a time and reads the displayed USD price from the product page. DropDesk flags prices above your saved cost in the Listings table and notification bell. Currency mismatches, ambiguous prices, and unreadable pages are shown as unverified. A browser check uses the storefront and currency set in your browser. Its readings are saved in that browser. The extension requires no AliExpress API credentials. AliExpress’s terms address permission for systematic collection in [section 3.2(a)](https://terms.alicdn.com/legal-agreement/terms/suit_bu1_aliexpress/suit_bu1_aliexpress202204182115_66077.html).
 

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import type { SupplierMonitoring } from "@/hooks/useSupplierMonitoring";
 import { isAliExpressListing, supplierListingStatus, type SupplierListing } from "@/lib/supplier-monitor";
 import { browserAliExpressUrl, displayUsd } from "@/lib/supplier-price";
@@ -84,7 +85,7 @@ export function SupplierPrices({ rows, clientId, signedIn, monitoring, children 
           {monitoring.browserConnected && <small role="status">{monitoring.browserNotice || (hasBrowserLinks
             ? "Checks the displayed USD prices for your workspace’s AliExpress links."
             : "Add a direct aliexpress.com or aliexpress.us item link to check it in your browser.")}</small>}
-          {!monitoring.browserConnected && hasBrowserLinks && <small>For browser price checks, install the DropDesk AliExpress Price Checker extension, then reload DropDesk.</small>}
+          {!monitoring.browserConnected && hasBrowserLinks && <small><Link href="/extension" prefetch={false}>Get the Chrome extension</Link> for browser price checks.</small>}
           {!monitoring.browserConnected && signedIn && hasProductLinks && <div role="status">
             {stockError && <p>{stockError}</p>}
             {pageError && <p>{pageError}</p>}

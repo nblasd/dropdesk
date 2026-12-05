@@ -63,6 +63,7 @@
 :root[data-tone="dark"] .landing-button-dark{background:var(--theme-accent);border-color:var(--theme-accent);color:var(--theme-on-accent);box-shadow:0 4px 18px color-mix(in srgb,var(--theme-accent) 24%,transparent)}
 :root[data-tone="dark"] .landing-button-dark:hover{background:var(--theme-accent-strong);border-color:var(--theme-accent-strong)}
 :root[data-tone="dark"] .landing-button-light{background:var(--theme-accent-soft);border-color:var(--theme-line-strong);color:var(--theme-accent-text)}
+.landing-nav nav{gap:clamp(14px,2.5vw,36px);margin-left:0}
 .landing-demo-link{padding:10px 14px;border:1px solid #d9e4d9;border-radius:7px;background:#f7faf7;color:#315e49;cursor:pointer;white-space:nowrap}
 .landing-demo-link:hover{border-color:#bcd0bf;background:#eef5ef;color:#244c39}
 :root[data-tone="dark"] .landing-demo-link{background:var(--theme-accent-soft);border-color:var(--theme-line-strong);color:var(--theme-accent-text)}

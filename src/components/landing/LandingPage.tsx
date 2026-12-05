@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import type { Theme } from "@/lib/types";
 import { ThemePicker } from "@/components/ui/ThemePicker";
 
@@ -36,6 +37,7 @@ export function LandingPage({ theme, onThemeChange, onStart, onLogin, onPreview 
         <nav>
           <a href="#features">Features</a>
           <a href="#workflow">How it works</a>
+          <Link href="/extension" prefetch={false}>Chrome extension</Link>
         </nav>
         <div className="landing-nav-actions">
           <ThemePicker theme={theme} onChange={onThemeChange} />
@@ -296,6 +298,7 @@ export function LandingPage({ theme, onThemeChange, onStart, onLogin, onPreview 
           </span>
         </a>
         <span>One calm workspace for the moving parts.</span>
+        <Link href="/extension" prefetch={false} className="landing-text-link">Chrome extension</Link>
         <span>© 2026 Dropdesk</span>
       </footer>
     </div>
