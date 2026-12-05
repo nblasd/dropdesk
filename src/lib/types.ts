@@ -28,6 +28,9 @@ export type Listing = {
   source: string;
   sourceUrl: string;
   aliExpressVariant?: string;
+  supplierPrice?: string;
+  supplierPriceObserved?: string;
+  supplierPriceObservedAt?: number;
   date: string;
 };
 
