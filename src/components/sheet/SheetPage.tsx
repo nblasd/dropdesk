@@ -7,7 +7,7 @@ import { SheetSummary } from "./SheetSummary";
 import { SheetTabs } from "./SheetTabs";
 import { SupplierPrices } from "./SupplierPrices";
 import { TableFooter } from "./TableFooter";
-import { TableToolbar } from "./TableToolbar";
+import { TableToolbar, type OrderViewControls } from "./TableToolbar";
 import type { AttributionResolver, RowHandlers } from "./types";
 
 type SheetPageProps = {
@@ -25,6 +25,7 @@ type SheetPageProps = {
   allVisibleSelected: boolean;
   sourceFilter: string;
   ordersTotals: OrderTotalsValue | null;
+  orderView?: OrderViewControls;
   sharedRowsReady: boolean;
   labelsReady: boolean;
   syncState: "idle" | "saving" | "saved" | "error";
@@ -59,6 +60,7 @@ export function SheetPage({
   allVisibleSelected,
   sourceFilter,
   ordersTotals,
+  orderView,
   sharedRowsReady,
   labelsReady,
   syncState,
@@ -82,7 +84,7 @@ export function SheetPage({
       sheet={sheet}
       customTable={customTable}
       filtered={filtered}
-      query={query}
+      hasFilters={Boolean(query || orderView?.month || (orderView && sourceFilter !== "All sources"))}
       workspaceScope={workspaceScope}
       handlers={{ ...handlers, allSelected: allVisibleSelected, selectedRows }}
       attributionFor={attributionFor}
@@ -117,6 +119,7 @@ export function SheetPage({
         filteredCount={filtered.length}
         selectedCount={selectedRows.length}
         sourceFilter={sourceFilter}
+        orderView={orderView}
         onSourceFilterChange={onSourceFilterChange}
         onDeleteSelected={onDeleteSelected}
         onExport={onExport}

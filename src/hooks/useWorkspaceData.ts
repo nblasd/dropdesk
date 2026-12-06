@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { emptyClientData, emptyWorkspaceData, isLegacyDemoClient, WORKSPACE_SCOPE_ID } from "@/lib/constants";
 import { errorText } from "@/lib/errors";
 import { isHttpUrl, isoDateToShort, sourceFromUrl } from "@/lib/format";
-import { isOrderEarningsAuto, normalizeOrderRow, orderDraftTemplate, orderEarnings, orderEarningsValue, orderNetProfit } from "@/lib/orders";
+import { isOrderEarningsAuto, normalizeOrderRow, orderDraftTemplate, orderEarnings, orderEarningsValue, orderMonths, orderNetProfit, previousOrderMonth, viewOrders, type OrderSort } from "@/lib/orders";
 import { parseCsv } from "@/lib/csv";
 import type { Attribution, Client, CustomTable, Sheet, UserRole, WorkspaceData } from "@/lib/types";
 import type { AuthApi } from "@/hooks/useAuth";
@@ -23,6 +23,8 @@ type Options = {
   dialogs: WorkspaceDialogsApi;
   toast: (message: string) => void;
 };
+
+const emptyRows: WorkspaceData[string][string] = [];
 
 // Clients used to own a Product hunting table each. Product research now lives
 // in the single shared workspace table, so fold any leftover client rows into it
@@ -85,6 +87,8 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const [customTables, setCustomTables] = useState<Record<string, CustomTable[]>>({});
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState("All sources");
+  const [orderMonth, setOrderMonth] = useState("");
+  const [orderSort, setOrderSort] = useState<OrderSort>("default");
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [syncError, setSyncError] = useState("");
@@ -401,23 +405,24 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const activeCustomTables = current ? (customTables[current.id] ?? []) : [];
   const customTable = activeCustomTables.find((t) => t.id === sheet);
   const displaySheet = customTable?.name ?? sheet;
-  const rows = customTable?.rows ?? (sheet !== "Overview" && items ? items[sheet] ?? [] : []);
+  const rows = customTable?.rows ?? (sheet !== "Overview" ? items?.[sheet] : undefined) ?? emptyRows;
+  const isOrders = sheet === "Orders" && !customTable;
+  const activeOrderMonth = orderMonth === "last-month" ? previousOrderMonth() : orderMonth;
+  const availableOrderMonths = useMemo(() => isOrders ? orderMonths(rows, orderMonth === "last-month" ? "" : orderMonth) : [], [isOrders, rows, orderMonth]);
   const rowKey = (row: Record<string, any>) => String(row.__rowId ?? row.id);
-  const filtered = useMemo(
-    () =>
-      rows.filter((r: any) => {
-        const text = Object.values(r).join(" ").toLowerCase();
-        return text.includes(query.toLowerCase()) && (sourceFilter === "All sources" || r.source === sourceFilter);
-      }),
-    [rows, query, sourceFilter],
-  );
+  const filtered = useMemo(() => {
+    const matching = rows.filter((r: Record<string, unknown>) => {
+      const text = Object.values(r).join(" ").toLowerCase();
+      return text.includes(query.toLowerCase()) && (sourceFilter === "All sources" || r.source === sourceFilter);
+    });
+    return isOrders ? viewOrders(matching, activeOrderMonth, orderSort) : matching;
+  }, [rows, query, sourceFilter, isOrders, activeOrderMonth, orderSort]);
   const allOrders = Object.values(visibleData).flatMap((d) => d.Orders || []);
   const orderProfit = allOrders.reduce((a, r) => a + r.profit, 0);
   const listingsCount = Object.values(visibleData).flatMap((d) => d.Listings || []).length;
   const ordersTotals = useMemo(() => {
-    if (sheet !== "Orders" || customTable) return null;
-    const list = rows as Record<string, any>[];
-    if (!list.length) return null;
+    if (!isOrders || (!rows.length && !activeOrderMonth)) return null;
+    const list = filtered;
     const sum = (pick: (row: Record<string, any>) => unknown) => list.reduce((total, row) => total + (Number(pick(row)) || 0), 0);
     return {
       count: list.length,
@@ -428,7 +433,13 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       investment: sum((row) => row.cost),
       profit: sum((row) => orderNetProfit(row)),
     };
-  }, [sheet, customTable, rows]);
+  }, [isOrders, rows.length, activeOrderMonth, filtered]);
+
+  const changeOrderMonth = (month: string) => {
+    setOrderMonth(month);
+    // A new month is a different set of records for bulk actions.
+    setSelectedRows([]);
+  };
 
   const attributionFor = (createdBy?: string | null): Attribution => {
     const isYou = !!createdBy && createdBy === userId;
@@ -954,6 +965,8 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     setCustomTables({});
     setActive("");
     setSheet("Overview");
+    setOrderMonth("");
+    setOrderSort("default");
     setSyncState("idle");
     setSyncError("");
     lastSyncError.current = "";
@@ -993,6 +1006,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     orderProfit,
     listingsCount,
     ordersTotals,
+    orderView: isOrders ? { month: orderMonth, months: availableOrderMonths, sort: orderSort, onMonthChange: changeOrderMonth, onSortChange: setOrderSort } : undefined,
     allVisibleSelected,
     attributionFor,
     loadWorkspace,

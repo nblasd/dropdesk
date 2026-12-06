@@ -1,5 +1,44 @@
 import { todayIso } from "./format";
 
+export type OrderSort = "default" | "date-desc" | "date-asc" | "profit-desc" | "profit-asc";
+
+const orderMonthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+const orderMonthNames = Array.from({ length: 12 }, (_, month) =>
+  orderMonthFormat.format(new Date(Date.UTC(2000, month))).toLowerCase(),
+);
+
+export function orderDateKey(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const date = value.trim();
+  let key = date.match(/^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}.*)?$/)?.[1];
+  if (!key) {
+    const parts = date.match(/^([a-z]+)\s+(\d{1,2}),?\s+(\d{4})$/i);
+    if (!parts) return "";
+    const name = parts[1].toLowerCase();
+    const month = orderMonthNames.findIndex((label) => name === label || name === label.slice(0, 3));
+    if (month < 0) return "";
+    key = `${parts[3]}-${String(month + 1).padStart(2, "0")}-${parts[2].padStart(2, "0")}`;
+  }
+  const parsed = new Date(`${key}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === key ? key : "";
+}
+
+export function previousOrderMonth(now = new Date()): string {
+  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const orderMonthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+export function orderMonths(rows: readonly { date?: unknown }[], selectedMonth: string) {
+  const months = new Set(rows.map((row) => orderDateKey(row.date).slice(0, 7)).filter(Boolean));
+  if (selectedMonth) months.add(selectedMonth);
+  return [...months].sort().reverse().map((value) => ({
+    value,
+    label: orderMonthLabel.format(new Date(`${value}-01T00:00:00Z`)),
+  }));
+}
+
 // Order money math mirrors the operations spreadsheet: order earning defaults to
 // the sub total minus fees, but can be overridden with the actual payout amount.
 // Net profit is the order earning minus cost of goods.
@@ -21,6 +60,23 @@ export const isOrderEarningsAuto = (order: Record<string, any>) =>
 
 export const orderNetProfit = (order: Record<string, any>) =>
   +(orderEarningsValue(order) - (Number(order.cost) || 0)).toFixed(2);
+
+export function viewOrders<Row extends { date?: unknown }>(rows: Row[], month: string, sort: OrderSort): Row[] {
+  if (!month && sort === "default") return rows;
+  const dated = rows.map((row) => ({ row, date: orderDateKey(row.date) }));
+  const visible = month ? dated.filter(({ date }) => date.startsWith(month)) : dated;
+  if (sort === "profit-desc" || sort === "profit-asc") {
+    const direction = sort === "profit-desc" ? -1 : 1;
+    visible.sort((a, b) => direction * (orderNetProfit(a.row) - orderNetProfit(b.row)));
+  } else if (sort === "date-desc" || sort === "date-asc") {
+    const direction = sort === "date-desc" ? -1 : 1;
+    visible.sort((a, b) => {
+      if (!a.date || !b.date) return Number(!a.date) - Number(!b.date);
+      return direction * a.date.localeCompare(b.date);
+    });
+  }
+  return visible.map(({ row }) => row);
+}
 
 // Older rows stored columns the order table no longer shows. Drop them, and
 // refresh earnings that were still auto-derived so stored profit stays correct.

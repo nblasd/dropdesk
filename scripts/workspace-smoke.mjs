@@ -363,6 +363,49 @@ try {
     };
   })()`);
   assert(orderGrid.headers === orderGrid.visibleCells, `Orders table header and row widths differ: ${JSON.stringify(orderGrid)}`);
+
+  const lastMonth = await evaluate(cdp, `(() => {
+    const now = new Date();
+    const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return previous.getFullYear() + '-' + String(previous.getMonth() + 1).padStart(2, '0');
+  })()`);
+  for (const [id, day, earnings, cost] of [["05-22010-77882", "05", "40.00", "9.00"], ["05-22010-77883", "23", "12.00", "15.00"]]) {
+    await clickText(cdp, "button.primary", "Add order");
+    await assertModal(cdp, "Add order", "Sample order");
+    await setField(cdp, "#order-orderId", id);
+    await setField(cdp, "#order-item", `Sample order ${day}`);
+    await setField(cdp, "#order-date", `${lastMonth}-${day}`);
+    await setField(cdp, "#order-subtotal", "50.00");
+    await setField(cdp, "#order-earnings", earnings);
+    await setField(cdp, "#order-cost", cost);
+    await clickSelector(cdp, ".modal .modal-submit");
+    await waitFor(cdp, `!document.querySelector('.modal') && document.body.innerText.includes(${JSON.stringify(id)})`, "sample order saved");
+  }
+  const storedOrders = `JSON.stringify(Object.values(JSON.parse(localStorage.getItem('dropdesk-demo')).data).flatMap(sheets => sheets.Orders ?? []))`;
+  await waitFor(cdp, `JSON.parse(${storedOrders}).length === 3`, "all three sample orders saved");
+  const initialOrders = await evaluate(cdp, storedOrders);
+  const listedOrders = `Array.from(document.querySelectorAll('.data-table tbody .order-id'), item => item.textContent)`;
+  const waitForOrders = async (ids, label) => waitFor(cdp, `JSON.stringify(${listedOrders}) === ${JSON.stringify(JSON.stringify(ids.map((id) => `05-22010-${id}`)))}`, label);
+
+  await clickSelector(cdp, ".data-table .select-col input");
+  await setField(cdp, 'select[aria-label="Order month"]', "last-month");
+  await waitForOrders([77883, 77882], "last month's sample orders");
+  await waitFor(cdp, `Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL PROFIT') && cell.innerText.includes('$28.00')) &&
+    Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL INVESTMENT') && cell.innerText.includes('$24.00'))`, "last month's totals");
+  assert(await evaluate(cdp, "!document.querySelector('.data-table tbody input[type=checkbox]:checked')"), "A month change carried over previous selections");
+  await setField(cdp, 'select[aria-label="Order month"]', lastMonth);
+  await waitForOrders([77883, 77882], "specific month selection");
+  await setField(cdp, 'select[aria-label="Order month"]', "");
+
+  for (const [sort, ids] of [["date-desc", [77881, 77883, 77882]], ["date-asc", [77882, 77883, 77881]],
+    ["profit-desc", [77882, 77881, 77883]], ["profit-asc", [77883, 77881, 77882]]]) {
+    await setField(cdp, 'select[aria-label="Sort orders"]', sort);
+    await waitForOrders(ids, `orders sorted by ${sort}`);
+  }
+  await clickText(cdp, ".orders-toolbar button", "Clear");
+  await waitForOrders([77883, 77882, 77881], "default order view restored");
+  assert(await evaluate(cdp, storedOrders) === initialOrders, "Filtering or sorting changed the saved order records");
+
   await assertViewport(cdp, "Desktop orders table");
   await capture(cdp, screenshotDir, "09-desktop-orders.png");
 

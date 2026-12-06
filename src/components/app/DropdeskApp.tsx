@@ -325,6 +325,7 @@ export function DropdeskApp() {
                   allVisibleSelected={workspace.allVisibleSelected}
                   sourceFilter={workspace.sourceFilter}
                   ordersTotals={workspace.ordersTotals}
+                  orderView={workspace.orderView}
                   sharedRowsReady={team.sharedRowsReady}
                   labelsReady={team.labelsReady}
                   syncState={workspace.syncState}
@@ -339,6 +340,8 @@ export function DropdeskApp() {
                   onClearFilters={() => {
                     workspace.setQuery("");
                     workspace.setSourceFilter("All sources");
+                    workspace.orderView?.onMonthChange("");
+                    workspace.orderView?.onSortChange("default");
                   }}
                   onDeleteSelected={workspace.requestDeleteSelectedRows}
                   onExport={workspace.exportCsv}

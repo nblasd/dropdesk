@@ -402,6 +402,8 @@ select option{background-color:#fff;color:#3f463e}
 :root[data-tone="dark"] select{color-scheme:dark}
 :root[data-tone="dark"] select option{background:var(--theme-surface);color:var(--theme-text)}
 :root[data-tone="dark"] .filter-chip select,:root[data-tone="dark"] .filter-chip select:hover{background:var(--theme-surface);color:var(--theme-text)}
+.table-toolbar.orders-toolbar{height:auto;min-height:48px;flex-wrap:wrap;gap:8px}
+.orders-toolbar .toolbar-left{flex-wrap:wrap}
 :root[data-tone="dark"] .client-setup{background:var(--theme-surface);border-color:var(--theme-line)}
 :root[data-tone="dark"] .client-setup-option,:root[data-tone="dark"] .setup-imported-tables button,:root[data-tone="dark"] .custom-shortcut-list button{background:var(--theme-raised);border-color:var(--theme-line);color:var(--theme-soft)}
 :root[data-tone="dark"] .client-setup-option:hover{background:var(--theme-hover);border-color:var(--theme-line-strong)}

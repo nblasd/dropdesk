@@ -8,7 +8,7 @@ export function DataTable({
   sheet,
   customTable,
   filtered,
-  query,
+  hasFilters,
   workspaceScope,
   handlers,
   attributionFor,
@@ -17,14 +17,14 @@ export function DataTable({
   sheet: string;
   customTable?: CustomTable;
   filtered: Record<string, any>[];
-  query: string;
+  hasFilters: boolean;
   workspaceScope: boolean;
   handlers: RowHandlers;
   attributionFor: AttributionResolver;
   onAddRow: () => void;
 }) {
-  const emptyTitle = query ? "No matching rows" : "A clean slate";
-  const emptyText = query
+  const emptyTitle = hasFilters ? "No matching rows" : "A clean slate";
+  const emptyText = hasFilters
     ? "Try another search or clear the filters."
     : `Add your first ${
         customTable ? "row" : sheet === "Product hunting" ? "product idea" : sheet === "Listings" ? "listing" : "order"
