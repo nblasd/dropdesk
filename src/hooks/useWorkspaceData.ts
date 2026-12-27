@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { emptyClientData, emptyWorkspaceData, isLegacyDemoClient, WORKSPACE_SCOPE_ID } from "@/lib/constants";
 import { errorText } from "@/lib/errors";
 import { isHttpUrl, isoDateToShort, sourceFromUrl } from "@/lib/format";
-import { isOrderEarningsAuto, normalizeOrderRow, orderDraftTemplate, orderEarnings, orderEarningsValue, orderMonths, orderNetProfit, previousOrderMonth, viewOrders, type OrderSort } from "@/lib/orders";
+import { isOrderEarningsAuto, normalizeOrderRow, orderDraftTemplate, orderEarnings, orderEarningsValue, orderNetProfit, viewOrders, type OrderDateRange, type OrderSort } from "@/lib/orders";
 import { parseCsv } from "@/lib/csv";
 import type { Attribution, Client, CustomTable, Sheet, UserRole, WorkspaceData } from "@/lib/types";
 import type { AuthApi } from "@/hooks/useAuth";
@@ -87,7 +87,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const [customTables, setCustomTables] = useState<Record<string, CustomTable[]>>({});
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState("All sources");
-  const [orderMonth, setOrderMonth] = useState("");
+  const [orderDateRange, setOrderDateRange] = useState<OrderDateRange | null>(null);
   const [orderSort, setOrderSort] = useState<OrderSort>("default");
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -407,21 +407,19 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
   const displaySheet = customTable?.name ?? sheet;
   const rows = customTable?.rows ?? (sheet !== "Overview" ? items?.[sheet] : undefined) ?? emptyRows;
   const isOrders = sheet === "Orders" && !customTable;
-  const activeOrderMonth = orderMonth === "last-month" ? previousOrderMonth() : orderMonth;
-  const availableOrderMonths = useMemo(() => isOrders ? orderMonths(rows, orderMonth === "last-month" ? "" : orderMonth) : [], [isOrders, rows, orderMonth]);
   const rowKey = (row: Record<string, any>) => String(row.__rowId ?? row.id);
   const filtered = useMemo(() => {
     const matching = rows.filter((r: Record<string, unknown>) => {
       const text = Object.values(r).join(" ").toLowerCase();
       return text.includes(query.toLowerCase()) && (sourceFilter === "All sources" || r.source === sourceFilter);
     });
-    return isOrders ? viewOrders(matching, activeOrderMonth, orderSort) : matching;
-  }, [rows, query, sourceFilter, isOrders, activeOrderMonth, orderSort]);
+    return isOrders ? viewOrders(matching, orderDateRange, orderSort) : matching;
+  }, [rows, query, sourceFilter, isOrders, orderDateRange, orderSort]);
   const allOrders = Object.values(visibleData).flatMap((d) => d.Orders || []);
   const orderProfit = allOrders.reduce((a, r) => a + r.profit, 0);
   const listingsCount = Object.values(visibleData).flatMap((d) => d.Listings || []).length;
   const ordersTotals = useMemo(() => {
-    if (!isOrders || (!rows.length && !activeOrderMonth)) return null;
+    if (!isOrders || (!rows.length && !orderDateRange)) return null;
     const list = filtered;
     const sum = (pick: (row: Record<string, any>) => unknown) => list.reduce((total, row) => total + (Number(pick(row)) || 0), 0);
     return {
@@ -433,11 +431,11 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
       investment: sum((row) => row.cost),
       profit: sum((row) => orderNetProfit(row)),
     };
-  }, [isOrders, rows.length, activeOrderMonth, filtered]);
+  }, [isOrders, rows.length, orderDateRange, filtered]);
 
-  const changeOrderMonth = (month: string) => {
-    setOrderMonth(month);
-    // A new month is a different set of records for bulk actions.
+  const changeOrderDateRange = (range: OrderDateRange | null) => {
+    setOrderDateRange(range);
+    // A new date range is a different set of records for bulk actions.
     setSelectedRows([]);
   };
 
@@ -965,7 +963,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     setCustomTables({});
     setActive("");
     setSheet("Overview");
-    setOrderMonth("");
+    setOrderDateRange(null);
     setOrderSort("default");
     setSyncState("idle");
     setSyncError("");
@@ -1006,7 +1004,7 @@ export function useWorkspaceData({ auth, team, dialogs, toast }: Options) {
     orderProfit,
     listingsCount,
     ordersTotals,
-    orderView: isOrders ? { month: orderMonth, months: availableOrderMonths, sort: orderSort, onMonthChange: changeOrderMonth, onSortChange: setOrderSort } : undefined,
+    orderView: isOrders ? { dateRange: orderDateRange, sort: orderSort, onDateRangeChange: changeOrderDateRange, onSortChange: setOrderSort } : undefined,
     allVisibleSelected,
     attributionFor,
     loadWorkspace,

@@ -388,14 +388,143 @@ try {
   const waitForOrders = async (ids, label) => waitFor(cdp, `JSON.stringify(${listedOrders}) === ${JSON.stringify(JSON.stringify(ids.map((id) => `05-22010-${id}`)))}`, label);
 
   await clickSelector(cdp, ".data-table .select-col input");
-  await setField(cdp, 'select[aria-label="Order month"]', "last-month");
-  await waitForOrders([77883, 77882], "last month's sample orders");
-  await waitFor(cdp, `Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL PROFIT') && cell.innerText.includes('$28.00')) &&
-    Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL INVESTMENT') && cell.innerText.includes('$24.00'))`, "last month's totals");
-  assert(await evaluate(cdp, "!document.querySelector('.data-table tbody input[type=checkbox]:checked')"), "A month change carried over previous selections");
-  await setField(cdp, 'select[aria-label="Order month"]', lastMonth);
-  await waitForOrders([77883, 77882], "specific month selection");
-  await setField(cdp, 'select[aria-label="Order month"]', "");
+  assert(await evaluate(cdp, "!document.querySelector('select[aria-label=\"Order month\"]')"), "The old month dropdown should be replaced by the calendar filter");
+  assert(await evaluate(cdp, "document.querySelector('.date-filter-trigger')?.innerText.trim() === 'All dates'"), "The calendar filter should start on All dates");
+
+  const isoOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const shortOf = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+  const now = new Date();
+  const todayIso = isoOf(now);
+  const todayShort = shortOf(todayIso);
+  const lastMonthYear = Number(lastMonth.slice(0, 4));
+  const lastMonthIndex = Number(lastMonth.slice(5, 7)) - 1;
+  const triggerLabel = `document.querySelector('.date-filter-trigger')?.innerText.trim()`;
+  const popoverOpen = "Boolean(document.querySelector('.date-filter-popover'))";
+  const openCalendar = async () => {
+    await clickSelector(cdp, ".date-filter-trigger");
+    await waitFor(cdp, popoverOpen, "date filter calendar");
+  };
+  const navigateCalendar = async (monthIndex, year) => {
+    await setField(cdp, '.date-filter-popover select[aria-label="Calendar month"]', String(monthIndex));
+    await setField(cdp, '.date-filter-popover select[aria-label="Calendar year"]', String(year));
+  };
+  const clickDay = async (iso) => {
+    await waitFor(cdp, `Boolean(document.querySelector('.date-filter-day[data-date="${iso}"]'))`, `calendar day ${iso}`);
+    await clickSelector(cdp, `.date-filter-day[data-date="${iso}"]`);
+  };
+  const calendarFields = () => evaluate(cdp, `(() => {
+    const popover = document.querySelector('.date-filter-popover');
+    return {
+      fields: Array.from(popover.querySelectorAll('.date-filter-field b')).map(node => node.textContent),
+      active: popover.querySelector('.date-filter-field.active small')?.textContent,
+      month: Number(popover.querySelector('select[aria-label="Calendar month"]').value),
+      year: Number(popover.querySelector('select[aria-label="Calendar year"]').value),
+      selected: Array.from(popover.querySelectorAll('.date-filter-day.selected')).map(node => node.dataset.date),
+    };
+  })()`);
+
+  // Defaults: opens on today with a single-day selection.
+  await openCalendar();
+  const defaults = await calendarFields();
+  assert(defaults.month === now.getMonth() && defaults.year === now.getFullYear(), `Calendar did not open on the current month: ${JSON.stringify(defaults)}`);
+  assert(defaults.active === "From", `Calendar should start by picking the From date: ${JSON.stringify(defaults)}`);
+  assert(defaults.fields[0] === todayShort && defaults.fields[1] === todayShort, `Calendar did not default both fields to today: ${JSON.stringify(defaults)}`);
+  assert(defaults.selected.length === 1 && defaults.selected[0] === todayIso, `Today should be highlighted by default: ${JSON.stringify(defaults)}`);
+
+  // Cancel discards draft changes.
+  await navigateCalendar(lastMonthIndex, lastMonthYear);
+  await clickDay(`${lastMonth}-05`);
+  const drafted = await calendarFields();
+  assert(drafted.fields[0] === shortOf(`${lastMonth}-05`) && drafted.fields[1] === todayShort, `Picking a From date should leave To at today: ${JSON.stringify(drafted)}`);
+  await clickSelector(cdp, ".date-filter-cancel");
+  await waitFor(cdp, `!${popoverOpen}`, "calendar cancel");
+  assert(await evaluate(cdp, `${triggerLabel} === 'All dates'`), "Cancelling the calendar applied a draft filter");
+  assert(await evaluate(cdp, "document.querySelectorAll('.data-table tbody .order-id').length") === 3, "Cancelling the calendar filtered the orders");
+
+  // Reopening resets the draft, Escape and outside clicks close it, and month navigation works.
+  await openCalendar();
+  const reopened = await calendarFields();
+  assert(reopened.fields[0] === todayShort && reopened.fields[1] === todayShort, "Reopening the calendar kept a cancelled draft");
+  await evaluate(cdp, "document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))");
+  await waitFor(cdp, `!${popoverOpen}`, "outside click closing the calendar");
+  await openCalendar();
+  await evaluate(cdp, "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await waitFor(cdp, `!${popoverOpen}`, "Escape closing the calendar");
+  assert(await evaluate(cdp, "document.activeElement === document.querySelector('.date-filter-trigger')"), "Escape did not return focus to the date filter");
+
+  await openCalendar();
+  await navigateCalendar(1, 2024);
+  await waitFor(cdp, "Boolean(document.querySelector('.date-filter-day[data-date=\"2024-02-29\"]'))", "leap-day calendar cell");
+  assert(await evaluate(cdp, "document.querySelectorAll('.date-filter-day').length") === 29, "February 2024 should render 29 days");
+  await setField(cdp, '.date-filter-popover select[aria-label="Calendar year"]', "2023");
+  await waitFor(cdp, "!document.querySelector('.date-filter-day[data-date=\"2024-02-29\"]')", "non-leap February");
+  assert(await evaluate(cdp, "document.querySelectorAll('.date-filter-day').length") === 28, "February 2023 should render 28 days");
+  await clickSelector(cdp, '.date-filter-popover button[aria-label="Next month"]');
+  await waitFor(cdp, "Number(document.querySelector('.date-filter-popover select[aria-label=\"Calendar month\"]').value) === 2", "next month arrow");
+  await clickSelector(cdp, '.date-filter-popover button[aria-label="Previous month"]');
+  await waitFor(cdp, "Number(document.querySelector('.date-filter-popover select[aria-label=\"Calendar month\"]').value) === 1", "previous month arrow");
+  await clickSelector(cdp, ".date-filter-cancel");
+  await waitFor(cdp, `!${popoverOpen}`, "closing calendar after navigation checks");
+
+  // Default end date is today: pick a From date, confirm, and only orders in that range show.
+  await setField(cdp, 'select[aria-label="Sort orders"]', "date-desc");
+  await waitForOrders([77881, 77883, 77882], "orders sorted newest first before date filter");
+  await openCalendar();
+  await navigateCalendar(lastMonthIndex, lastMonthYear);
+  await clickDay(`${lastMonth}-23`);
+  const fromPicked = await calendarFields();
+  assert(fromPicked.fields[0] === shortOf(`${lastMonth}-23`) && fromPicked.fields[1] === todayShort, `Default To date should stay today: ${JSON.stringify(fromPicked)}`);
+  assert(await evaluate(cdp, "document.querySelectorAll('.data-table tbody input[type=checkbox]:checked').length") > 0, "Expected selected orders before applying the date filter");
+  await clickSelector(cdp, ".date-filter-ok");
+  await waitFor(cdp, `!${popoverOpen}`, "date filter OK");
+  await waitForOrders([77881, 77883], "orders from selected date to today");
+  assert(await evaluate(cdp, `${triggerLabel}`) === `${shortOf(`${lastMonth}-23`)} – ${todayShort}`, `Unexpected trigger label: ${await evaluate(cdp, triggerLabel)}`);
+  assert(await evaluate(cdp, "document.querySelectorAll('.data-table tbody input[type=checkbox]:checked').length") === 0, "Applying a date range carried over previous selections");
+  assert(await evaluate(cdp, "document.querySelector('.row-count')?.innerText.includes('2 records')"), "Filtered row count is stale");
+  await waitFor(cdp, `Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL PROFIT') && cell.innerText.includes('$20.54')) &&
+    Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL INVESTMENT') && cell.innerText.includes('$37.40'))`, "filtered order totals");
+  await capture(cdp, screenshotDir, "09a-desktop-orders-date-filter.png");
+
+  // Reopening shows the applied range; customise both From and To and apply.
+  await openCalendar();
+  const applied = await calendarFields();
+  assert(applied.fields[0] === shortOf(`${lastMonth}-23`) && applied.fields[1] === todayShort, `Reopening did not show the applied range: ${JSON.stringify(applied)}`);
+  assert(applied.month === lastMonthIndex && applied.year === lastMonthYear, `Reopening should show the range start month: ${JSON.stringify(applied)}`);
+  assert(await evaluate(cdp, `Boolean(document.querySelector('.date-filter-day[data-date="${lastMonth}-23"].selected.range-start'))`), "Range start is not highlighted");
+  await clickSelector(cdp, ".date-filter-popover .date-filter-field:first-child");
+  await clickDay(`${lastMonth}-05`);
+  await evaluate(cdp, "document.querySelectorAll('.date-filter-popover .date-filter-field')[1].click()");
+  await clickDay(`${lastMonth}-10`);
+  const custom = await calendarFields();
+  assert(custom.active === "To", `Clicking the To field should make it active: ${JSON.stringify(custom)}`);
+  assert(custom.fields[0] === shortOf(`${lastMonth}-05`) && custom.fields[1] === shortOf(`${lastMonth}-10`), `Custom range fields are wrong: ${JSON.stringify(custom)}`);
+  assert(await evaluate(cdp, "document.querySelectorAll('.date-filter-day.in-range').length") === 4, "In-range calendar days are not highlighted");
+  await capture(cdp, screenshotDir, "09b-desktop-orders-date-picker.png");
+  await clickSelector(cdp, ".date-filter-ok");
+  await waitFor(cdp, `!${popoverOpen}`, "custom range OK");
+  await waitForOrders([77882], "orders in custom date range");
+  assert(await evaluate(cdp, `${triggerLabel}`) === `${shortOf(`${lastMonth}-05`)} – ${shortOf(`${lastMonth}-10`)}`, `Unexpected custom range trigger label: ${await evaluate(cdp, triggerLabel)}`);
+  assert(await evaluate(cdp, "document.querySelector('.row-count')?.innerText.includes('1 record')"), "Single-order row count is stale");
+  await waitFor(cdp, `Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL PROFIT') && cell.innerText.includes('$31.00')) &&
+    Array.from(document.querySelectorAll('.order-total')).some(cell => cell.innerText.includes('TOTAL INVESTMENT') && cell.innerText.includes('$9.00'))`, "custom range order totals");
+
+  // A year/month navigation-only selection on an invalid range (To before From) collapses to one day and can show empty state.
+  await openCalendar();
+  await evaluate(cdp, "document.querySelectorAll('.date-filter-popover .date-filter-field')[1].click()");
+  await clickDay(`${lastMonth}-01`);
+  const collapsed = await calendarFields();
+  assert(collapsed.fields[0] === shortOf(`${lastMonth}-01`) && collapsed.fields[1] === shortOf(`${lastMonth}-01`), `Picking To before From should collapse the range: ${JSON.stringify(collapsed)}`);
+  await clickSelector(cdp, ".date-filter-ok");
+  await waitFor(cdp, `!${popoverOpen}`, "collapsed range OK");
+  await waitFor(cdp, "document.body.innerText.includes('No matching rows') && document.querySelectorAll('.data-table tbody .order-id').length === 0", "empty filtered orders state");
+  assert(await evaluate(cdp, "document.querySelector('.row-count')?.innerText.includes('0 records')"), "Empty filtered row count is stale");
+
+  // All dates clears only the date range and restores every order.
+  await openCalendar();
+  await clickSelector(cdp, ".date-filter-reset");
+  await waitFor(cdp, `!${popoverOpen}`, "All dates reset");
+  await waitForOrders([77881, 77883, 77882], "all orders restored");
+  assert(await evaluate(cdp, `${triggerLabel} === 'All dates'`), "All dates did not reset the trigger label");
 
   for (const [sort, ids] of [["date-desc", [77881, 77883, 77882]], ["date-asc", [77882, 77883, 77881]],
     ["profit-desc", [77882, 77881, 77883]], ["profit-asc", [77883, 77881, 77882]]]) {
@@ -493,6 +622,17 @@ try {
   await closeModal(cdp);
   await assertViewport(cdp, "Mobile orders table");
   await capture(cdp, screenshotDir, "25-mobile-orders.png");
+  await clickSelector(cdp, ".date-filter-trigger");
+  await waitFor(cdp, "Boolean(document.querySelector('.date-filter-popover'))", "mobile date calendar");
+  const mobileCalendar = await evaluate(cdp, `(() => {
+    const rect = document.querySelector('.date-filter-popover').getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, viewportWidth: innerWidth, viewportHeight: innerHeight };
+  })()`);
+  assert(mobileCalendar.left >= 0 && mobileCalendar.right <= mobileCalendar.viewportWidth + 1, `Mobile date calendar escapes the viewport: ${JSON.stringify(mobileCalendar)}`);
+  assert(mobileCalendar.top >= 0 && mobileCalendar.bottom <= mobileCalendar.viewportHeight + 1, `Mobile date calendar is cut off vertically: ${JSON.stringify(mobileCalendar)}`);
+  await capture(cdp, screenshotDir, "25a-mobile-orders-date-picker.png");
+  await clickSelector(cdp, ".date-filter-cancel");
+  await waitFor(cdp, "!document.querySelector('.date-filter-popover')", "mobile date calendar cancel");
 
   await clickSelector(cdp, ".settings-link");
   await assertViewport(cdp, "Mobile settings");

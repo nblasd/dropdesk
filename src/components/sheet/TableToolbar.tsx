@@ -1,12 +1,12 @@
-import { ArrowDownToLine, ArrowDownUp, CalendarDays, ChevronDown, Filter, Plus, Settings2, X } from "lucide-react";
-import type { OrderSort } from "@/lib/orders";
+import { ArrowDownToLine, ArrowDownUp, ChevronDown, Filter, Plus, Settings2, X } from "lucide-react";
+import type { OrderDateRange, OrderSort } from "@/lib/orders";
 import type { CustomTable, Sheet } from "@/lib/types";
+import { OrderDateFilter } from "./OrderDateFilter";
 
 export type OrderViewControls = {
-  month: string;
-  months: { value: string; label: string }[];
+  dateRange: OrderDateRange | null;
   sort: OrderSort;
-  onMonthChange: (month: string) => void;
+  onDateRangeChange: (range: OrderDateRange | null) => void;
   onSortChange: (sort: OrderSort) => void;
 };
 
@@ -51,15 +51,7 @@ export function TableToolbar({
           <ChevronDown size={13} />
         </div>
         {orderView ? <>
-          <div className="filter-chip">
-            <CalendarDays size={14} aria-hidden="true" />
-            <select aria-label="Order month" value={orderView.month} onChange={(event) => orderView.onMonthChange(event.target.value)}>
-              <option value="">All months</option>
-              <option value="last-month">Last month</option>
-              {orderView.months.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <ChevronDown size={13} aria-hidden="true" />
-          </div>
+          <OrderDateFilter range={orderView.dateRange} onApply={orderView.onDateRangeChange} />
           <div className="filter-chip">
             <ArrowDownUp size={14} aria-hidden="true" />
             <select aria-label="Sort orders" value={orderView.sort} onChange={(event) => orderView.onSortChange(event.target.value as OrderSort)}>

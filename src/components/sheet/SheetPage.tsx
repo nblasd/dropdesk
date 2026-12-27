@@ -84,7 +84,7 @@ export function SheetPage({
       sheet={sheet}
       customTable={customTable}
       filtered={filtered}
-      hasFilters={Boolean(query || orderView?.month || (orderView && sourceFilter !== "All sources"))}
+      hasFilters={Boolean(query || orderView?.dateRange || (orderView && sourceFilter !== "All sources"))}
       workspaceScope={workspaceScope}
       handlers={{ ...handlers, allSelected: allVisibleSelected, selectedRows }}
       attributionFor={attributionFor}

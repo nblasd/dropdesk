@@ -461,3 +461,67 @@ select option{background-color:#fff;color:#3f463e}
 :root[data-tone="dark"] .last-saved.error{color:#e0a294}
 .last-saved-retry{border:0;background:transparent;padding:0;font-size:9px;color:inherit;text-decoration:underline;text-underline-offset:2px}
 .last-saved-retry:hover{color:#8c4338}
+
+/* Orders date-range calendar filter */
+.date-filter{position:relative}
+.date-filter-trigger{border:1px solid #e7e9e4;background:white;cursor:pointer;font-size:9px;color:#656a62;max-width:260px}
+.date-filter-trigger:hover{border-color:#cfd8cd;color:#3f463e}
+.date-filter-trigger.active{border-color:#9bb29b;background:#f2f7f2;color:#42684c}
+.date-filter-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.date-filter-trigger>svg:last-child{flex-shrink:0;color:#929a91}
+.date-filter-popover{position:absolute;top:calc(100% + 6px);left:0;width:272px;background:#fff;border:1px solid #e3e7e0;border-radius:10px;box-shadow:0 18px 44px #16221924;padding:10px;z-index:30;color:#555b53}
+.date-filter-fields{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px;margin-bottom:9px}
+.date-filter-field{display:flex;flex-direction:column;gap:2px;align-items:flex-start;min-width:0;padding:6px 7px;border:1px solid #e7e9e4;border-radius:7px;background:#fbfcfa;text-align:left}
+.date-filter-field small{font-size:8px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#989d95}
+.date-filter-field b{font-size:9px;font-weight:600;color:#4d534b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.date-filter-field.active{border-color:#7fa085;background:#eef5ef;box-shadow:0 0 0 2px #e3efe5}
+.date-filter-field.active small{color:#5f8366}
+.date-filter-field.active b{color:#33573e}
+.date-filter-arrow{color:#b1b6ae;font-size:10px}
+.date-filter-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+.date-filter-nav-button{width:26px;height:26px;display:grid;place-items:center;border:1px solid #e7e9e4;border-radius:6px;background:white;color:#737a72;padding:0}
+.date-filter-nav-button:hover{background:#f3f7f2;border-color:#cfd8cd;color:#3f5f47}
+.date-filter-selects{display:flex;gap:5px;flex:1;justify-content:center}
+.date-filter-selects select{height:26px;border:1px solid #e7e9e4;border-radius:6px;background:white;color:#555b53;font-size:9px;padding:0 4px;outline:0;cursor:pointer}
+.date-filter-selects select:focus-visible,.date-filter-nav-button:focus-visible,.date-filter-day:focus-visible,.date-filter-field:focus-visible,.date-filter-trigger:focus-visible,.date-filter-reset:focus-visible{outline:2px solid #8fae95;outline-offset:1px}
+.date-filter-weekdays,.date-filter-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.date-filter-weekdays{margin-bottom:3px}
+.date-filter-weekdays span{height:20px;display:grid;place-items:center;font-size:8px;font-weight:700;color:#9ba097}
+.date-filter-day,.date-filter-blank{height:28px;border:0;border-radius:6px}
+.date-filter-day{font-size:9px;color:#555b53;background:transparent;display:grid;place-items:center;padding:0;font-variant-numeric:tabular-nums}
+.date-filter-day:hover{background:#f0f5f0;color:#315e49}
+.date-filter-day.today{box-shadow:inset 0 0 0 1px #c7d8c9;font-weight:700;color:#42684c}
+.date-filter-day.in-range{background:#edf4ee;border-radius:0;color:#3f6448}
+.date-filter-day.selected{background:#426f53;color:#fff;font-weight:700}
+.date-filter-day.selected.today{box-shadow:none}
+.date-filter-day.range-start{border-radius:6px 0 0 6px}
+.date-filter-day.range-end{border-radius:0 6px 6px 0}
+.date-filter-day.selected.range-start.range-end{border-radius:6px}
+.date-filter-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;padding-top:8px;border-top:1px solid #eef0eb}
+.date-filter-reset{border:0;background:transparent;padding:3px 2px;font-size:9px;font-weight:600;color:#6d8170}
+.date-filter-reset:hover{color:#315e49;text-decoration:underline}
+.date-filter-actions{display:flex;gap:5px}
+.date-filter-actions .compact{height:27px;padding:0 10px;font-size:9px}
+:root[data-tone="dark"] .date-filter-trigger:hover{background:var(--theme-hover);border-color:var(--theme-line-strong);color:var(--theme-text)}
+:root[data-tone="dark"] .date-filter-trigger.active{background:var(--theme-accent-soft);border-color:var(--theme-line-strong);color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-popover{background:var(--theme-surface);border-color:var(--theme-line);box-shadow:0 18px 44px #0006;color:var(--theme-soft)}
+:root[data-tone="dark"] .date-filter-field{background:var(--theme-raised);border-color:var(--theme-line)}
+:root[data-tone="dark"] .date-filter-field small{color:var(--theme-muted)}
+:root[data-tone="dark"] .date-filter-field b{color:var(--theme-text)}
+:root[data-tone="dark"] .date-filter-field.active{background:var(--theme-accent-soft);border-color:var(--theme-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--theme-accent) 25%,transparent)}
+:root[data-tone="dark"] .date-filter-field.active small,:root[data-tone="dark"] .date-filter-field.active b{color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-arrow{color:var(--theme-muted)}
+:root[data-tone="dark"] .date-filter-nav-button,:root[data-tone="dark"] .date-filter-selects select{background:var(--theme-raised);border-color:var(--theme-line);color:var(--theme-soft)}
+:root[data-tone="dark"] .date-filter-nav-button:hover{background:var(--theme-hover);border-color:var(--theme-line-strong);color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-weekdays span{color:var(--theme-muted)}
+:root[data-tone="dark"] .date-filter-day{color:var(--theme-soft)}
+:root[data-tone="dark"] .date-filter-day:hover{background:var(--theme-hover);color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-day.today{box-shadow:inset 0 0 0 1px var(--theme-line-strong);color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-day.in-range{background:var(--theme-accent-soft);color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-day.selected{background:var(--theme-accent);color:var(--theme-on-accent)}
+:root[data-tone="dark"] .date-filter-footer{border-color:var(--theme-line)}
+:root[data-tone="dark"] .date-filter-reset{color:var(--theme-accent-text)}
+:root[data-tone="dark"] .date-filter-reset:hover{color:var(--theme-text)}
+@media(max-width:600px){
+  .date-filter-popover{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow-y:auto;z-index:50;box-shadow:0 22px 60px #0b140e66}
+}

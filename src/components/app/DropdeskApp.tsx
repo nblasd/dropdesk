@@ -340,7 +340,7 @@ export function DropdeskApp() {
                   onClearFilters={() => {
                     workspace.setQuery("");
                     workspace.setSourceFilter("All sources");
-                    workspace.orderView?.onMonthChange("");
+                    workspace.orderView?.onDateRangeChange(null);
                     workspace.orderView?.onSortChange("default");
                   }}
                   onDeleteSelected={workspace.requestDeleteSelectedRows}
